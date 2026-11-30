@@ -17,10 +17,11 @@ The panel follows your browser language: Portuguese, English or Spanish. Any oth
 
 ## Installation
 
-1. Download or clone this repository.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and pick the `reddit-vagas` folder.
-4. Click the extension icon to open the panel.
+1. Click the green **Code** button on this page, then **Download ZIP**.
+2. Extract the ZIP anywhere on your computer.
+3. Open `chrome://extensions` and turn on **Developer mode** (top right).
+4. Click **Load unpacked** and select the extracted folder (the one that contains `manifest.json`).
+5. Click the extension icon to open the panel.
 
 Important: keep a `reddit.com` tab open and logged in on the same Chrome. The extension uses it to search and send.
 
@@ -33,9 +34,18 @@ Important: keep a `reddit.com` tab open and logged in on the same Chrome. The ex
 3. Click **Collect**. If you already have a Reddit search open, use **Collect from open search**.
 4. Copy or download the JSON.
 
+### Personalize with AI
+
+1. Paste the collected JSON into an AI (ChatGPT, Claude, DeepSeek...).
+2. Ask something like:
+
+> Filter the job posts that match [your criteria] and write a personalized message for each one. Reply with JSON only, in this format: `[{"profile":"https://www.reddit.com/user/USERNAME","subject":"Subject","message":"Message"}]`
+
+3. Copy the JSON the AI gives you and use it in the next step.
+
 ### Send messages
 
-Paste a JSON like this into the panel and click **Load list**:
+Paste the JSON from the AI (or one written by hand) into the panel and click **Load list**:
 
 ```json
 [
