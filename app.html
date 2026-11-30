@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Reddit Vagas</title>
+<link rel="icon" type="image/png" href="icons/icon32.png">
+<style>
+  :root {
+    --bg:#0d0e10; --card:#15161a; --field:#0d0e10; --line:#272930;
+    --tx:#e8eaf0; --mut:#9aa3b2; --acc:#ff6a2b; --acc-h:#ff7f47;
+    --ok:#3ecf8e; --err:#ff5c5c; --link:#8ab4ff;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--tx); background:linear-gradient(rgba(13,14,16,.45), rgba(13,14,16,.8)), url(assets/bg.jpg) center / cover no-repeat fixed, var(--bg); font:14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:32px 16px 64px; display:grid; gap:20px; }
+
+  .brand { display:flex; align-items:center; gap:18px; margin-bottom:10px; }
+  .brand img { width:112px; height:112px; flex:none; }
+  header h1 { margin:0; font-size:30px; font-weight:700; }
+  header p { margin:0; }
+
+  h2 { margin:0 0 4px; font-size:16px; font-weight:700; }
+  h3 { margin:0 0 8px; font-size:14px; font-weight:600; }
+  .card { background:rgba(21,22,26,.92); backdrop-filter:blur(6px); border:1px solid var(--line); border-radius:10px; padding:20px; }
+  .sub { border-top:1px solid var(--line); margin-top:20px; padding-top:20px; }
+
+  .hint { color:var(--mut); font-size:13px; margin:0 0 12px; }
+  .hint b { color:var(--tx); font-weight:600; }
+  label { color:var(--mut); font-size:13px; }
+  .field > label { display:block; margin-bottom:6px; }
+  .check { display:flex; gap:8px; align-items:center; color:var(--tx); }
+
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:12px 0 0; }
+  .stat { color:var(--mut); font-size:13px; margin-left:auto; }
+
+  input, textarea { background:var(--field); color:var(--tx); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font:inherit; }
+  input[type=number] { width:72px; }
+  input[type=checkbox] { width:16px; height:16px; accent-color:var(--acc); padding:0; }
+  textarea { display:block; width:100%; min-height:110px; resize:vertical; font:12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible {
+    outline:2px solid var(--acc); outline-offset:2px;
+  }
+
+  button { background:var(--acc); color:#fff; border:1px solid transparent; border-radius:6px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; transition:background .12s; }
+  button:hover:not(:disabled) { background:var(--acc-h); }
+  button.sec { background:#202228; border-color:var(--line); color:var(--tx); }
+  button.sec:hover:not(:disabled) { background:#2a2d35; }
+  button.danger { background:transparent; border-color:#4a2a2d; color:var(--err); }
+  button.danger:hover:not(:disabled) { background:#2a1719; }
+  button.small { padding:4px 10px; font-size:12px; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+
+  details.opts { margin-top:12px; }
+  details.opts summary { cursor:pointer; color:var(--mut); font-size:13px; width:fit-content; }
+  details.opts summary:hover { color:var(--tx); }
+  details.opts .row { margin-top:10px; }
+
+  .log { background:var(--field); border:1px solid var(--line); border-radius:6px; padding:10px; height:160px; overflow:auto; font:12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; white-space:pre-wrap; margin-top:12px; }
+  .log:empty::before { content:"Nenhuma atividade ainda."; color:var(--mut); }
+
+  .warn { color:#f5b83d; } .ok { color:var(--ok); } .err { color:var(--err); } .mut { color:var(--mut); }
+
+  .tbl { overflow-x:auto; margin-top:12px; border:1px solid var(--line); border-radius:6px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { color:var(--mut); font-weight:600; font-size:12px; background:#101114; }
+  td, th { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:middle; }
+  tr:last-child td { border-bottom:0; }
+  td.empty { color:var(--mut); text-align:center; padding:24px 10px; }
+  td a { color:var(--link); text-decoration:none; }
+  td a:hover { text-decoration:underline; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; font-weight:600; border:1px solid currentColor; }
+
+  @media (max-width:600px) {
+    .brand img { width:80px; height:80px; }
+    header h1 { font-size:24px; }
+    .stat { margin-left:0; width:100%; }
+    button { flex:1 1 auto; }
+  }
+  .prompt code { font-style:normal; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><img src="icons/icon128.png" alt=""><h1>Reddit Vagas</h1></div>
+    <p class="hint" data-i18n="headerHint"></p>
+  </header>
+
+  <section class="card">
+    <h2 data-i18n="collectTitle"></h2>
+    <p class="hint" data-i18n-html="collectHint1"></p>
+    <p class="hint" data-i18n-html="collectHint2"></p>
+
+    <div class="field">
+      <label for="queries" data-i18n="queriesLabel"></label>
+      <textarea id="queries" style="min-height:60px">video editor</textarea>
+    </div>
+
+    <details class="opts">
+      <summary data-i18n="collectOpts"></summary>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="openEach" checked> <span data-i18n="openEach"></span></label>
+      </div>
+      <div class="row">
+        <label><span data-i18n="delayPosts"></span> <span data-i18n="min"></span> <input type="number" id="cMin" value="3"> <span data-i18n="max"></span> <input type="number" id="cMax" value="6"></label>
+      </div>
+    </details>
+
+    <div class="row">
+      <label for="maxPosts" data-i18n="maxPostsLabel"></label>
+      <input type="number" id="maxPosts" min="0" value="30">
+    </div>
+    <div class="row">
+      <button id="btnCollect" data-i18n="btnCollect"></button>
+      <button id="btnCollectTab" class="sec" data-i18n="btnCollectTab"></button>
+      <button id="btnStopCollect" class="danger" data-i18n="btnStop" disabled></button>
+      <span id="collectStat" class="stat"></span>
+    </div>
+    <div id="collectLog" class="log" aria-live="polite"></div>
+
+    <div class="sub">
+      <h3 data-i18n="resultTitle"></h3>
+      <p class="hint" data-i18n="resultHint"></p>
+      <textarea id="output" readonly style="min-height:160px"></textarea>
+      <div class="row">
+        <button id="btnCopy" data-i18n="btnCopy"></button>
+        <button id="btnDownload" class="sec" data-i18n="btnDownload"></button>
+        <button id="btnClear" class="danger" data-i18n="btnClear"></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="aiTitle"></h2>
+    <p class="hint" data-i18n="aiHint1"></p>
+    <p class="hint prompt" style="background:var(--field); border:1px solid var(--line); border-left:3px solid var(--acc); border-radius:6px; padding:10px 12px; color:var(--tx); font-style:italic;" data-i18n-html="aiPrompt"></p>
+    <p class="hint" style="margin:0" data-i18n="aiHint2"></p>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="sendTitle"></h2>
+    <p class="hint" data-i18n-html="sendHint"></p>
+
+    <textarea id="sendJson" style="min-height:140px" data-i18n-aria="sendJsonAria"></textarea>
+
+    <details class="opts">
+      <summary data-i18n="sendOpts"></summary>
+      <div class="row">
+        <label><span data-i18n="delaySend"></span> <span data-i18n="min"></span> <input type="number" id="sMin" value="60"> <span data-i18n="max"></span> <input type="number" id="sMax" value="120"></label>
+      </div>
+    </details>
+
+    <div class="row">
+      <button id="btnLoad" class="sec" data-i18n="btnLoad"></button>
+      <button id="btnSend" data-i18n="btnSend" disabled></button>
+      <button id="btnStopSend" class="danger" data-i18n="btnStop" disabled></button>
+      <button id="btnClearSend" class="sec" data-i18n="btnClearSend"></button>
+      <span id="sendStat" class="stat"></span>
+    </div>
+    <p class="hint" style="margin-top:12px" data-i18n="manualHint"></p>
+
+    <div class="tbl">
+      <table>
+        <thead><tr><th data-i18n="thUser"></th><th data-i18n="thSubject"></th><th data-i18n="thStatus"></th><th></th></tr></thead>
+        <tbody id="sendTable"></tbody>
+      </table>
+    </div>
+    <div id="sendLog" class="log" aria-live="polite"></div>
+  </section>
+</main>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
