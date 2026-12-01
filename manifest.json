@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Reddit Vagas",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "__MSG_extDescription__",
   "permissions": [
     "storage",
     "scripting",
-    "tabs"
+    "tabs",
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "https://www.reddit.com/*",
@@ -41,5 +42,15 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "default_locale": "en"
+  "default_locale": "en",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/icon128.png"
+      ],
+      "matches": [
+        "https://www.reddit.com/*"
+      ]
+    }
+  ]
 }
