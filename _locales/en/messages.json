@@ -1,6 +1,6 @@
 {
   "extDescription": {
-    "message": "Collects Reddit posts from the last 24h and sends DMs from a JSON list."
+    "message": "Collects Reddit posts by keywords and sends DMs from a JSON list."
   },
   "actionTitle": {
     "message": "Open Reddit Vagas panel"
@@ -9,16 +9,16 @@
     "message": "Keep a reddit.com tab open and logged in on this Chrome. The extension uses that tab to run searches and send messages."
   },
   "collectTitle": {
-    "message": "1. Collect posts (last 24h)"
+    "message": "1. Collect posts"
   },
   "collectHint1": {
-    "message": "The search uses <b>Relevance + Today</b> (last 24h). While searching, the Reddit tab comes to the front for a few seconds and then returns to this panel; this is needed for Reddit to load more results."
+    "message": "You choose the search <b>time range</b> and <b>sort order</b> (default: last 24h, newest first). While searching, the Reddit tab comes to the front for a few seconds and then returns to this panel; this is needed for Reddit to load more results."
   },
   "collectHint2": {
     "message": "<b>Manual mode is always on:</b> every post you open on reddit.com is saved automatically below. Just browse normally."
   },
   "queriesLabel": {
-    "message": "Searches (one per line)"
+    "message": "Keywords"
   },
   "collectOpts": {
     "message": "Collection settings"
@@ -39,7 +39,7 @@
     "message": "max"
   },
   "maxPostsLabel": {
-    "message": "How many posts to open (0 = all)"
+    "message": "How many posts to open per search (0 = all)"
   },
   "btnCollect": {
     "message": "Collect"
@@ -159,7 +159,7 @@
     "message": "Using the search from the open tab: {0}"
   },
   "openingSearch": {
-    "message": "Opening search: {0}"
+    "message": "Opening search {0}/{1}: {2}"
   },
   "foundPosts": {
     "message": "{0} posts found in the search, {1} new to open."
@@ -173,14 +173,11 @@
   "removedPost": {
     "message": "Removed, skipping."
   },
-  "olderThan24": {
-    "message": "Older than 24h, skipping."
-  },
   "collectStopped": {
-    "message": "Collection stopped."
+    "message": "Collection stopped. {0} posts saved in this run."
   },
   "collectDone": {
-    "message": "Collection finished."
+    "message": "Collection finished. {0} posts saved in this run."
   },
   "errorPrefix": {
     "message": "Error: {0}"
@@ -253,5 +250,59 @@
   },
   "toastSaved": {
     "message": "Saved ({0})"
+  },
+  "openPanelBtn": {
+    "message": "Open Reddit Vagas"
+  },
+  "queriesHint": {
+    "message": "Separate several keywords with a <b>comma</b>: <code>video editor, motion designer, video editing</code>. Each line is also handled separately. Use quotes for an exact phrase: <code>\"video editor\"</code>."
+  },
+  "combineLabel": {
+    "message": "Comma-separated words:"
+  },
+  "combineAny": {
+    "message": "search each one and merge everything (more posts)"
+  },
+  "combineAll": {
+    "message": "require all of them in the same search (fewer posts)"
+  },
+  "timeLabel": {
+    "message": "Time range:"
+  },
+  "time_hour": {
+    "message": "past hour"
+  },
+  "time_day": {
+    "message": "past 24h"
+  },
+  "time_week": {
+    "message": "past week"
+  },
+  "time_month": {
+    "message": "past month"
+  },
+  "time_year": {
+    "message": "past year"
+  },
+  "time_all": {
+    "message": "all time"
+  },
+  "sortLabel": {
+    "message": "Sort by:"
+  },
+  "sort_new": {
+    "message": "newest"
+  },
+  "sort_relevance": {
+    "message": "relevance"
+  },
+  "noKeywords": {
+    "message": "Type at least one keyword."
+  },
+  "outsideRange": {
+    "message": "Outside the chosen time range, skipping."
+  },
+  "postFailed": {
+    "message": "Failed to open this post ({0}), skipping."
   }
 }
