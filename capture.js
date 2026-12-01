@@ -53,4 +53,53 @@
   }
 
   setInterval(check, 1500);
+  // shadow DOM keeps Reddit's CSS from breaking the button
+  function ensureButton() {
+    if (!document.body || document.getElementById("reddit-vagas-open")) return;
+    const host = document.createElement("div");
+    host.id = "reddit-vagas-open";
+    host.style.cssText = "all:initial;position:fixed;bottom:20px;right:20px;z-index:2147483647;";
+    const root = host.attachShadow({ mode: "open" });
+    const label = chrome.i18n.getMessage("openPanelBtn") || "Reddit Vagas";
+    root.innerHTML = `
+      <style>
+        button {
+          all: initial;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          height: 60px;
+          padding: 0 24px 0 8px;
+          background: #ff4500;
+          color: #fff;
+          border-radius: 999px;
+          font: 700 17px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+          cursor: pointer;
+          box-shadow: 0 4px 14px rgba(0,0,0,.35);
+          white-space: nowrap;
+        }
+        button:hover { background: #e03d00; }
+        img {
+          width: 44px;
+          height: 44px;
+          flex: none;
+          border-radius: 50%;
+          object-fit: cover;
+          background: #fff;
+          display: block;
+        }
+      </style>
+      <button type="button" title="${label}">
+        <img alt="" src="${chrome.runtime.getURL("icons/icon128.png")}">
+        <span>${label}</span>
+      </button>`;
+    root.querySelector("button").addEventListener("click", () => {
+      try { chrome.runtime.sendMessage({ type: "openPanel" }); } catch (_) { /* extension was reloaded */ }
+    });
+    document.body.appendChild(host);
+  }
+
+  ensureButton();
+  setInterval(ensureButton, 1500);
 })();
