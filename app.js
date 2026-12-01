@@ -20,6 +20,7 @@ function log(box, msg, cls = "") {
   if (cls) line.className = cls;
   line.textContent = `[${now()}] ${msg}`;
   el.appendChild(line);
+  while (el.childElementCount > 500) el.removeChild(el.firstElementChild);
   el.scrollTop = el.scrollHeight;
 }
 async function store(obj) { await chrome.storage.local.set(obj); }
@@ -107,7 +108,8 @@ async function pageScrapeSearch(want, known) {
   await wait(2000);
   grab();
   let stale = 0;
-  for (let round = 0; round < 80 && stale < 4; round++) {
+  const t0 = Date.now();
+  for (let round = 0; round < 400 && stale < 6 && Date.now() - t0 < 20 * 60 * 1000; round++) {
     if (want > 0 && countNew() >= want) break;
     const before = found.size;
     if (stale > 0) { el.scrollTo(0, Math.max(0, el.scrollHeight - 1200)); await wait(400); } // "shake" to trigger loading
@@ -126,11 +128,21 @@ async function pageScrapeSearch(want, known) {
 let collecting = false;
 let stopCollect = false;
 
+let savedCount = 0;
+function updateStat() {
+  $("collectStat").textContent = L("statSaved", savedCount) + (progressText ? ` • ${L("statOpening", progressText)}` : "");
+}
 async function renderOutput() {
   const { posts = {} } = await load("posts");
   const list = Object.values(posts).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+  savedCount = list.length;
   $("output").value = JSON.stringify(list, null, 1);
-  $("collectStat").textContent = L("statSaved", list.length) + (progressText ? ` • ${L("statOpening", progressText)}` : "");
+  updateStat();
+}
+let renderTimer = null;
+function scheduleRender() {
+  if (renderTimer) return;
+  renderTimer = setTimeout(() => { renderTimer = null; renderOutput(); }, 400);
 }
 
 async function searchWithBackoff(url, want, known, stopFlag) {
@@ -140,6 +152,7 @@ async function searchWithBackoff(url, want, known, stopFlag) {
     await focusTab(id); // a hidden tab doesn't load more results on scroll
     let res = null;
     try { res = await run(id, pageScrapeSearch, [want, known]); }
+    catch (_) { res = null; delete workTabs["www.reddit.com"]; } // tab closed/changed: open a new one on retry
     finally { await focusTab(panelTabId); }
     if (res && res.links.length) return res.links;
     if (res && res.empty) return [];
@@ -181,20 +194,37 @@ function parseOldPost(html) {
   };
 }
 
+async function resetWorkTab(host) {
+  const id = workTabs[host];
+  delete workTabs[host];
+  if (id != null) await chrome.tabs.remove(id).catch(() => {});
+}
+
 // null = skip; { unreadable: true } = save with the search title only
 async function postWithBackoff(postId, stopFlag) {
   let backoff = 30;
-  const tabId = await workTab("old.reddit.com");
-  for (let attempt = 1; attempt <= 4 && !stopFlag(); attempt++) {
-    const res = await run(tabId, pageFetchHtml, [`https://old.reddit.com/comments/${postId}/`]);
+  let resets = 0;
+  let tabId = await workTab("old.reddit.com");
+  for (let attempt = 1; attempt <= 5 && !stopFlag(); attempt++) {
+    let res = null;
+    try { res = await run(tabId, pageFetchHtml, [`https://old.reddit.com/comments/${postId}/`]); }
+    catch (_) { res = null; }
     if (res && res.status === 200) {
       const d = parseOldPost(res.html);
       if (d) return d;
       return { unreadable: true }; // nsfw, private or restricted community
     }
-    if (res && [401, 403, 404, 410].includes(res.status)) {
+    const blocked = res && res.status === 403 && /(blocked by network security|too many requests|whoa there|rate.?limit)/i.test(res.html || "");
+    if (res && [401, 403, 404, 410].includes(res.status) && !blocked) {
       log("collectLog", L("postUnavailable", res.status), "mut");
       return null;
+    }
+    if ((!res || res.status === 0) && resets < 2) {
+      // work tab was closed, navigated away or lost: recreate it and retry right away
+      resets++;
+      await resetWorkTab("old.reddit.com");
+      tabId = await workTab("old.reddit.com");
+      continue;
     }
     log("collectLog", L("redditHeld", res ? res.status : "?", backoff, attempt), "err");
     await waitSec(backoff, stopFlag);
@@ -203,77 +233,134 @@ async function postWithBackoff(postId, stopFlag) {
   return { unreadable: true };
 }
 
-chrome.storage.onChanged.addListener((ch) => { if (ch.posts) renderOutput(); });
+chrome.storage.onChanged.addListener((ch) => { if (ch.posts) scheduleRender(); });
 
 let progressText = "";
+
+// ---- keywords -> searches
+// splits on commas/semicolons that are outside double quotes
+function splitTerms(line) {
+  const out = [];
+  let cur = "", inQ = false;
+  for (const ch of line) {
+    if (ch === '"') inQ = !inQ;
+    if ((ch === "," || ch === ";") && !inQ) { out.push(cur); cur = ""; } else cur += ch;
+  }
+  out.push(cur);
+  return out
+    .map((t) => (((t.match(/"/g) || []).length % 2) ? t.replace(/"/g, "") : t).trim()) // drop unbalanced quotes
+    .filter(Boolean);
+}
+// one line = one group; "any": every keyword is its own search, results are merged;
+// "all": the whole group is a single search (Reddit requires every term)
+function buildQueries(text, mode) {
+  const queries = new Map();
+  for (const line of String(text).split(/\r?\n/)) {
+    const terms = splitTerms(line);
+    if (!terms.length) continue;
+    const list = mode === "all" ? [terms.join(" ")] : terms;
+    for (const q of list) if (!queries.has(q.toLowerCase())) queries.set(q.toLowerCase(), q);
+  }
+  return [...queries.values()];
+}
+const RANGE_MS = { hour: 3600e3, day: 24 * 3600e3, week: 7 * 24 * 3600e3, month: 30 * 24 * 3600e3, year: 365 * 24 * 3600e3, all: 0 };
+function searchUrl(q, range, sort) {
+  let u = `https://www.reddit.com/search/?q=${encodeURIComponent(q)}&type=posts`;
+  if (sort && sort !== "relevance") u += `&sort=${encodeURIComponent(sort)}`;
+  if (range && range !== "all") u += `&t=${encodeURIComponent(range)}`;
+  return u;
+}
+function rangeOfUrl(url, fallback) {
+  try {
+    const t = new URL(url).searchParams.get("t");
+    if (t && t in RANGE_MS) return t;
+  } catch (_) {}
+  return fallback;
+}
 
 async function collect(useOpenTab) {
   collecting = true; stopCollect = false;
   $("btnCollect").disabled = true; $("btnCollectTab").disabled = true; $("btnStopCollect").disabled = false;
   const stopFlag = () => stopCollect;
-  const cMin = +$("cMin").value || 3, cMax = +$("cMax").value || 6;
+  const num = (id, d) => { const v = parseFloat($(id).value); return Number.isFinite(v) && v >= 0 ? v : d; };
+  let cMin = num("cMin", 3), cMax = num("cMax", 6);
+  if (cMax < cMin) [cMin, cMax] = [cMax, cMin];
   const want = Math.max(0, parseInt($("maxPosts").value, 10) || 0);
   const openEach = $("openEach").checked;
-  const cutoff = Date.now() - 24 * 3600 * 1000;
+  const rangeSel = $("timeRange").value in RANGE_MS ? $("timeRange").value : "day";
+  const sortSel = $("sortBy").value || "new";
+  const seen = new Set(); // posts already handled in this run (same post can match several keywords)
+  let savedNow = 0;
 
   try {
-    let urls = [];
+    let jobs = [];
     if (useOpenTab) {
       const tabs = (await chrome.tabs.query({ url: "https://www.reddit.com/*" }))
         .filter((t) => !Object.values(workTabs).includes(t.id) && /\/search/.test(t.url))
         .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
       if (!tabs.length) { log("collectLog", L("noSearchTab"), "err"); return; }
-      urls = [tabs[0].url];
+      jobs = [{ url: tabs[0].url, range: rangeOfUrl(tabs[0].url, rangeSel) }];
       log("collectLog", L("usingOpenTab", tabs[0].url));
     } else {
-      urls = $("queries").value.split("\n").map((s) => s.trim()).filter(Boolean)
-        .map((q) => `https://www.reddit.com/search/?q=${encodeURIComponent(q)}&type=posts&t=day`);
+      const queries = buildQueries($("queries").value, $("combine").value);
+      if (!queries.length) { log("collectLog", L("noKeywords"), "err"); return; }
+      jobs = queries.map((q) => ({ q, url: searchUrl(q, rangeSel, sortSel), range: rangeSel }));
     }
 
-    for (const url of urls) {
+    for (const [n, job] of jobs.entries()) {
       if (stopCollect) break;
+      const cutoff = RANGE_MS[job.range] ? Date.now() - RANGE_MS[job.range] : 0;
       const { posts = {} } = await load("posts");
-      const known = Object.keys(posts).filter((id) => !posts[id].partial);
-      log("collectLog", L("openingSearch", url));
-      const links = await searchWithBackoff(url, want, known, stopFlag);
-      let novos = links.filter((l) => !known.includes(l.id));
+      const known = new Set(Object.keys(posts).filter((id) => !posts[id].partial));
+      log("collectLog", L("openingSearch", n + 1, jobs.length, job.q || job.url));
+      const links = await searchWithBackoff(job.url, want, [...known, ...seen], stopFlag);
+      let novos = links.filter((l) => !known.has(l.id) && !seen.has(l.id));
       if (want > 0) novos = novos.slice(0, want);
       log("collectLog", L("foundPosts", links.length, novos.length), "ok");
 
       for (const [i, l] of novos.entries()) {
         if (stopCollect) break;
+        seen.add(l.id);
         progressText = `${i + 1}/${novos.length}`;
-        await renderOutput();
-        if (!openEach) {
-          await savePost({ ...l, author: null, profile: null, text: "", created: null, partial: true });
-          continue;
+        updateStat();
+        try {
+          if (!openEach) {
+            await savePost({ ...l, author: null, profile: null, text: "", created: null, partial: true });
+            savedNow++;
+            continue;
+          }
+          await sleep(rand(cMin, cMax));
+          log("collectLog", L("openingPost", (l.title || l.url).slice(0, 80)));
+          const d = await postWithBackoff(l.id, stopFlag);
+          if (!d) continue;
+          if (d.unreadable) {
+            await savePost({ id: l.id, url: l.url, subreddit: l.subreddit, author: null, profile: null, flair: null, created: null, title: l.title, text: "", link: null, partial: true });
+            savedNow++;
+            log("collectLog", L("postUnreadable"), "mut");
+            continue;
+          }
+          if (d.removed) { log("collectLog", L("removedPost"), "mut"); continue; }
+          if (cutoff && d.created && new Date(d.created).getTime() < cutoff) { log("collectLog", L("outsideRange"), "mut"); continue; }
+          await savePost({
+            id: l.id,
+            url: d.permalink ? "https://www.reddit.com" + d.permalink : l.url,
+            subreddit: d.subreddit || l.subreddit,
+            author: d.author,
+            profile: d.author && d.author !== "[deleted]" ? `https://www.reddit.com/user/${d.author}` : null,
+            flair: d.flair,
+            created: d.created,
+            title: (d.title || l.title).trim(),
+            text: (d.text || "").slice(0, 3000),
+            link: d.link && !/reddit\.com/.test(d.link) ? d.link : null,
+          });
+          savedNow++;
+        } catch (e) {
+          // one bad post must never abort the whole collection
+          log("collectLog", L("postFailed", e && e.message ? e.message : String(e)), "err");
         }
-        await sleep(rand(cMin, cMax));
-        log("collectLog", L("openingPost", (l.title || l.url).slice(0, 80)));
-        const d = await postWithBackoff(l.id, stopFlag);
-        if (!d) continue;
-        if (d.unreadable) {
-          await savePost({ id: l.id, url: l.url, subreddit: l.subreddit, author: null, profile: null, flair: null, created: null, title: l.title, text: "", link: null, partial: true });
-          log("collectLog", L("postUnreadable"), "mut");
-          continue;
-        }
-        if (d.removed) { log("collectLog", L("removedPost"), "mut"); continue; }
-        if (d.created && new Date(d.created).getTime() < cutoff) { log("collectLog", L("olderThan24"), "mut"); continue; }
-        await savePost({
-          id: l.id,
-          url: d.permalink ? "https://www.reddit.com" + d.permalink : l.url,
-          subreddit: d.subreddit || l.subreddit,
-          author: d.author,
-          profile: d.author && d.author !== "[deleted]" ? `https://www.reddit.com/user/${d.author}` : null,
-          flair: d.flair,
-          created: d.created,
-          title: (d.title || l.title).trim(),
-          text: (d.text || "").slice(0, 3000),
-          link: d.link && !/reddit\.com/.test(d.link) ? d.link : null,
-        });
       }
     }
-    log("collectLog", stopCollect ? L("collectStopped") : L("collectDone"), "ok");
+    log("collectLog", stopCollect ? L("collectStopped", savedNow) : L("collectDone", savedNow), "ok");
   } catch (e) {
     log("collectLog", L("errorPrefix", e.message), "err");
   } finally {
@@ -529,7 +616,31 @@ $("btnClearSend").onclick = async () => {
   $("btnSend").disabled = true;
 };
 
+const SETTING_IDS = ["queries", "combine", "timeRange", "sortBy", "maxPosts", "openEach", "cMin", "cMax", "sMin", "sMax"];
+async function saveSettings() {
+  try {
+    const settings = {};
+    SETTING_IDS.forEach((id) => { const el = $(id); settings[id] = el.type === "checkbox" ? el.checked : el.value; });
+    await store({ settings });
+  } catch (_) { /* extension was reloaded */ }
+}
+async function restoreSettings() {
+  try {
+    const { settings } = await load("settings");
+    if (!settings) return;
+    SETTING_IDS.forEach((id) => {
+      const el = $(id), v = settings[id];
+      if (v === undefined || v === null) return;
+      if (el.type === "checkbox") el.checked = !!v;
+      else if (el.tagName === "SELECT") { if ([...el.options].some((o) => o.value === v)) el.value = v; }
+      else el.value = v;
+    });
+  } catch (_) {}
+  SETTING_IDS.forEach((id) => { $(id).addEventListener("input", saveSettings); $(id).addEventListener("change", saveSettings); });
+}
+
 (async () => {
+  await restoreSettings();
   await renderOutput();
   const st = await load("queue");
   if (st.queue) {
