@@ -1,6 +1,6 @@
 {
   "extDescription": {
-    "message": "Coleta posts do Reddit (últimas 24h) e envia DMs a partir de um JSON."
+    "message": "Coleta posts do Reddit por palavras-chave e envia DMs a partir de um JSON."
   },
   "actionTitle": {
     "message": "Abrir painel Reddit Vagas"
@@ -9,16 +9,16 @@
     "message": "Deixe uma aba do reddit.com aberta e logada neste Chrome. A extensão usa essa aba para fazer as buscas e enviar as mensagens."
   },
   "collectTitle": {
-    "message": "1. Coletar posts (últimas 24h)"
+    "message": "1. Coletar posts"
   },
   "collectHint1": {
-    "message": "A busca usa <b>Relevância + Hoje</b> (últimas 24h). Durante a busca, a aba do Reddit vai para a frente por alguns segundos e depois volta para este painel; é necessário para o Reddit carregar mais resultados."
+    "message": "Você escolhe o <b>período</b> e a <b>ordenação</b> da busca (padrão: últimas 24h, mais recentes). Durante a busca, a aba do Reddit vai para a frente por alguns segundos e depois volta para este painel; é necessário para o Reddit carregar mais resultados."
   },
   "collectHint2": {
     "message": "<b>Modo manual sempre ligado:</b> todo post que você abrir no reddit.com é salvo sozinho aqui embaixo. Pode navegar normal."
   },
   "queriesLabel": {
-    "message": "Buscas (uma por linha)"
+    "message": "Palavras-chave"
   },
   "collectOpts": {
     "message": "Ajustes da coleta"
@@ -39,7 +39,7 @@
     "message": "máx"
   },
   "maxPostsLabel": {
-    "message": "Quantos posts abrir (0 = todos)"
+    "message": "Quantos posts abrir por busca (0 = todos)"
   },
   "btnCollect": {
     "message": "Coletar"
@@ -159,7 +159,7 @@
     "message": "Usando a busca da aba aberta: {0}"
   },
   "openingSearch": {
-    "message": "Abrindo busca: {0}"
+    "message": "Abrindo busca {0}/{1}: {2}"
   },
   "foundPosts": {
     "message": "{0} posts achados na busca, {1} novos para abrir."
@@ -173,14 +173,11 @@
   "removedPost": {
     "message": "Removido, pulando."
   },
-  "olderThan24": {
-    "message": "Mais antigo que 24h, pulando."
-  },
   "collectStopped": {
-    "message": "Coleta parada."
+    "message": "Coleta parada. {0} posts salvos nesta rodada."
   },
   "collectDone": {
-    "message": "Coleta concluída."
+    "message": "Coleta concluída. {0} posts salvos nesta rodada."
   },
   "errorPrefix": {
     "message": "Erro: {0}"
@@ -253,5 +250,59 @@
   },
   "toastSaved": {
     "message": "Salvo ({0})"
+  },
+  "openPanelBtn": {
+    "message": "Abrir Reddit Vagas"
+  },
+  "queriesHint": {
+    "message": "Separe várias palavras-chave com <b>vírgula</b>: <code>video editor, editor de vídeo, motion designer</code>. Cada linha também é tratada separadamente. Use aspas para frase exata: <code>\"video editor\"</code>."
+  },
+  "combineLabel": {
+    "message": "Palavras separadas por vírgula:"
+  },
+  "combineAny": {
+    "message": "buscar cada uma e juntar tudo (mais posts)"
+  },
+  "combineAll": {
+    "message": "exigir todas na mesma busca (menos posts)"
+  },
+  "timeLabel": {
+    "message": "Período:"
+  },
+  "time_hour": {
+    "message": "última hora"
+  },
+  "time_day": {
+    "message": "últimas 24h"
+  },
+  "time_week": {
+    "message": "última semana"
+  },
+  "time_month": {
+    "message": "último mês"
+  },
+  "time_year": {
+    "message": "último ano"
+  },
+  "time_all": {
+    "message": "sempre"
+  },
+  "sortLabel": {
+    "message": "Ordenar por:"
+  },
+  "sort_new": {
+    "message": "mais recentes"
+  },
+  "sort_relevance": {
+    "message": "relevância"
+  },
+  "noKeywords": {
+    "message": "Digite pelo menos uma palavra-chave."
+  },
+  "outsideRange": {
+    "message": "Fora do período escolhido, pulando."
+  },
+  "postFailed": {
+    "message": "Falhou ao abrir este post ({0}), pulando."
   }
 }
