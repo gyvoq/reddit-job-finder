@@ -1,6 +1,6 @@
 {
   "extDescription": {
-    "message": "Recopila publicaciones de Reddit (últimas 24 h) y envía mensajes privados a partir de un JSON."
+    "message": "Recopila publicaciones de Reddit por palabras clave y envía mensajes privados a partir de un JSON."
   },
   "actionTitle": {
     "message": "Abrir panel de Reddit Vagas"
@@ -9,16 +9,16 @@
     "message": "Deja una pestaña de reddit.com abierta y con la sesión iniciada en este Chrome. La extensión usa esa pestaña para hacer las búsquedas y enviar los mensajes."
   },
   "collectTitle": {
-    "message": "1. Recopilar publicaciones (últimas 24 h)"
+    "message": "1. Recopilar publicaciones"
   },
   "collectHint1": {
-    "message": "La búsqueda usa <b>Relevancia + Hoy</b> (últimas 24 h). Durante la búsqueda, la pestaña de Reddit pasa al frente unos segundos y luego vuelve a este panel; es necesario para que Reddit cargue más resultados."
+    "message": "Tú eliges el <b>período</b> y el <b>orden</b> de la búsqueda (por defecto: últimas 24 h, más recientes). Durante la búsqueda, la pestaña de Reddit pasa al frente unos segundos y luego vuelve a este panel; es necesario para que Reddit cargue más resultados."
   },
   "collectHint2": {
     "message": "<b>Modo manual siempre activo:</b> cada publicación que abras en reddit.com se guarda sola aquí abajo. Puedes navegar con normalidad."
   },
   "queriesLabel": {
-    "message": "Búsquedas (una por línea)"
+    "message": "Palabras clave"
   },
   "collectOpts": {
     "message": "Ajustes de la recopilación"
@@ -39,7 +39,7 @@
     "message": "máx"
   },
   "maxPostsLabel": {
-    "message": "Cuántas publicaciones abrir (0 = todas)"
+    "message": "Cuántas publicaciones abrir por búsqueda (0 = todas)"
   },
   "btnCollect": {
     "message": "Recopilar"
@@ -159,7 +159,7 @@
     "message": "Usando la búsqueda de la pestaña abierta: {0}"
   },
   "openingSearch": {
-    "message": "Abriendo búsqueda: {0}"
+    "message": "Abriendo búsqueda {0}/{1}: {2}"
   },
   "foundPosts": {
     "message": "{0} publicaciones encontradas en la búsqueda, {1} nuevas para abrir."
@@ -173,14 +173,11 @@
   "removedPost": {
     "message": "Eliminada, omitiendo."
   },
-  "olderThan24": {
-    "message": "Más antigua de 24 h, omitiendo."
-  },
   "collectStopped": {
-    "message": "Recopilación detenida."
+    "message": "Recopilación detenida. {0} publicaciones guardadas en esta ronda."
   },
   "collectDone": {
-    "message": "Recopilación terminada."
+    "message": "Recopilación terminada. {0} publicaciones guardadas en esta ronda."
   },
   "errorPrefix": {
     "message": "Error: {0}"
@@ -253,5 +250,59 @@
   },
   "toastSaved": {
     "message": "Guardado ({0})"
+  },
+  "openPanelBtn": {
+    "message": "Abrir Reddit Vagas"
+  },
+  "queriesHint": {
+    "message": "Separa varias palabras clave con <b>coma</b>: <code>video editor, editor de video, motion designer</code>. Cada línea también se trata por separado. Usa comillas para una frase exacta: <code>\"video editor\"</code>."
+  },
+  "combineLabel": {
+    "message": "Palabras separadas por coma:"
+  },
+  "combineAny": {
+    "message": "buscar cada una y juntar todo (más publicaciones)"
+  },
+  "combineAll": {
+    "message": "exigir todas en la misma búsqueda (menos publicaciones)"
+  },
+  "timeLabel": {
+    "message": "Período:"
+  },
+  "time_hour": {
+    "message": "última hora"
+  },
+  "time_day": {
+    "message": "últimas 24 h"
+  },
+  "time_week": {
+    "message": "última semana"
+  },
+  "time_month": {
+    "message": "último mes"
+  },
+  "time_year": {
+    "message": "último año"
+  },
+  "time_all": {
+    "message": "siempre"
+  },
+  "sortLabel": {
+    "message": "Ordenar por:"
+  },
+  "sort_new": {
+    "message": "más recientes"
+  },
+  "sort_relevance": {
+    "message": "relevancia"
+  },
+  "noKeywords": {
+    "message": "Escribe al menos una palabra clave."
+  },
+  "outsideRange": {
+    "message": "Fuera del período elegido, omitiendo."
+  },
+  "postFailed": {
+    "message": "No se pudo abrir esta publicación ({0}), omitiendo."
   }
 }
