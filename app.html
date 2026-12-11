@@ -55,8 +55,12 @@
   @keyframes spin { to { transform:rotate(360deg); } }
 
   details { margin-top:14px; }
-  details summary { cursor:pointer; color:var(--mut); font-size:13px; width:fit-content; }
-  details summary:hover { color:var(--tx); }
+  details summary { cursor:pointer; color:var(--tx); font-size:13px; font-weight:600; width:fit-content; list-style:none; display:inline-flex; align-items:center; gap:8px; padding:8px 14px; background:var(--field); border:1px solid var(--line); border-radius:8px; user-select:none; transition:border-color .15s, background .15s; }
+  details summary::-webkit-details-marker { display:none; }
+  details summary::before { content:"\25B8"; color:var(--acc); font-size:14px; transition:transform .15s; }
+  details[open] > summary::before { transform:rotate(90deg); }
+  details summary:hover { border-color:var(--acc); background:var(--card); }
+  details[open] > summary { border-color:var(--acc); }
   details .field, details .row { margin-top:10px; }
   details p.prompt { background:var(--field); border:1px solid var(--line); border-left:3px solid var(--acc); border-radius:8px; padding:10px 12px; color:var(--tx); font-style:italic; }
 
