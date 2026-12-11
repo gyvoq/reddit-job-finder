@@ -1,36 +1,63 @@
 {
   "extDescription": {
-    "message": "Collects Reddit posts by keywords and sends DMs from a JSON list."
+    "message": "Collects Reddit posts by keyword and sends DMs from a JSON list."
   },
   "actionTitle": {
     "message": "Open Reddit Vagas panel"
   },
+  "openPanelBtn": {
+    "message": "Open Reddit Vagas"
+  },
+  "toastSaved": {
+    "message": "Saved ({0})"
+  },
   "headerHint": {
-    "message": "Keep a reddit.com tab open and logged in on this Chrome. The extension uses that tab to run searches and send messages."
+    "message": "Stay logged in to reddit.com on this Chrome. The extension runs the search, scrolls the page and saves the author and text of each post."
   },
   "collectTitle": {
     "message": "1. Collect posts"
   },
-  "collectHint1": {
-    "message": "You choose the search <b>time range</b> and <b>sort order</b> (default: last 24h, newest first). While searching, the Reddit tab comes to the front for a few seconds and then returns to this panel; this is needed for Reddit to load more results."
-  },
-  "collectHint2": {
-    "message": "<b>Manual mode is always on:</b> every post you open on reddit.com is saved automatically below. Just browse normally."
-  },
   "queriesLabel": {
     "message": "Keywords"
   },
-  "collectOpts": {
-    "message": "Collection settings"
+  "queriesHint": {
+    "message": "One per line or comma-separated. Each one becomes a search. Use quotes for an exact phrase."
   },
-  "openEach": {
-    "message": "Open each post individually (slower, safer)"
+  "timeLabel": {
+    "message": "Period"
   },
-  "delayPosts": {
-    "message": "Wait between posts (s):"
+  "time_hour": {
+    "message": "Past hour"
   },
-  "delaySend": {
-    "message": "Wait between sends (s):"
+  "time_day": {
+    "message": "Today"
+  },
+  "time_week": {
+    "message": "Past week"
+  },
+  "time_month": {
+    "message": "Past month"
+  },
+  "time_year": {
+    "message": "Past year"
+  },
+  "time_all": {
+    "message": "All time"
+  },
+  "maxPostsLabel": {
+    "message": "Posts per keyword"
+  },
+  "advOpts": {
+    "message": "Advanced"
+  },
+  "subsLabel": {
+    "message": "Only these subreddits (optional)"
+  },
+  "subsHint": {
+    "message": "E.g. forhire, hiring. Empty = all of Reddit."
+  },
+  "delayLabel": {
+    "message": "Wait between searches (s)"
   },
   "min": {
     "message": "min"
@@ -38,26 +65,32 @@
   "max": {
     "message": "max"
   },
-  "maxPostsLabel": {
-    "message": "How many posts to open per search (0 = all)"
-  },
   "btnCollect": {
     "message": "Collect"
   },
-  "btnCollectTab": {
-    "message": "Collect from open search"
+  "btnCollecting": {
+    "message": "Collecting…"
   },
   "btnStop": {
     "message": "Stop"
+  },
+  "btnStopping": {
+    "message": "Stopping…"
   },
   "resultTitle": {
     "message": "Result"
   },
   "resultHint": {
-    "message": "Copy and paste into Claude."
+    "message": "Copy and paste into your AI. Posts you open on reddit.com are also saved here."
   },
   "btnCopy": {
     "message": "Copy"
+  },
+  "btnCopying": {
+    "message": "Copying…"
+  },
+  "copiedBtn": {
+    "message": "Copied ✓"
   },
   "btnDownload": {
     "message": "Download .json"
@@ -65,17 +98,62 @@
   "btnClear": {
     "message": "Clear posts"
   },
-  "aiTitle": {
-    "message": "Personalize with AI"
+  "btnClearing": {
+    "message": "Clearing…"
   },
-  "aiHint1": {
-    "message": "Paste the result above into an AI (ChatGPT, Claude, DeepSeek...) and ask:"
+  "noActivity": {
+    "message": "No activity yet."
   },
-  "aiPrompt": {
-    "message": "“Filter the job posts that match [your criteria] and write a personalized message for each one. Reply with JSON only, in this format: <code>[{\"profile\":\"https://www.reddit.com/user/USERNAME\",\"subject\":\"Subject\",\"message\":\"Message\"}]</code>”"
+  "statSaved": {
+    "message": "{0} posts saved"
   },
-  "aiHint2": {
-    "message": "Then paste the generated JSON into step 2."
+  "progress": {
+    "message": "search {0}/{1}"
+  },
+  "waiting": {
+    "message": "waiting {0}s"
+  },
+  "noKeywords": {
+    "message": "Enter at least one keyword."
+  },
+  "openingSearch": {
+    "message": "Search {0}/{1}: {2}"
+  },
+  "foundPosts": {
+    "message": "{0} posts found, {1} new."
+  },
+  "noResults": {
+    "message": "No results for this search."
+  },
+  "enriching": {
+    "message": "Reading author and text of {0} posts…"
+  },
+  "enrichFailed": {
+    "message": "Could not read author and text; saved the title only."
+  },
+  "removedSkipped": {
+    "message": "{0} removed or deleted posts skipped."
+  },
+  "searchNotLoaded": {
+    "message": "Search did not load ({0}). Waiting {1}s… ({2}/4)"
+  },
+  "redditHeld": {
+    "message": "Reddit held the request (HTTP {0}). Waiting {1}s… ({2}/4)"
+  },
+  "collectStopped": {
+    "message": "Collection stopped. {0} posts saved this run."
+  },
+  "collectDone": {
+    "message": "Collection finished. {0} posts saved this run."
+  },
+  "errorPrefix": {
+    "message": "Error: {0}"
+  },
+  "copiedLog": {
+    "message": "Copied to clipboard."
+  },
+  "postsCleared": {
+    "message": "Posts cleared."
   },
   "sendTitle": {
     "message": "2. Send DMs"
@@ -86,20 +164,38 @@
   "sendJsonAria": {
     "message": "Messages JSON"
   },
-  "sendOpts": {
-    "message": "Sending settings"
+  "aiTitle": {
+    "message": "How to personalize with AI"
+  },
+  "aiHint1": {
+    "message": "Paste the collected result into an AI (ChatGPT, Claude, DeepSeek...) and ask:"
+  },
+  "aiPrompt": {
+    "message": "“Filter the jobs that match [your criteria] and write a personalized message for each one. Reply only with JSON in this format: <code>[{\"profile\":\"https://www.reddit.com/user/USERNAME\",\"subject\":\"Subject\",\"message\":\"Message\"}]</code>”"
+  },
+  "aiHint2": {
+    "message": "Then paste the generated JSON in the box above."
+  },
+  "delaySend": {
+    "message": "Wait between sends (s)"
   },
   "btnLoad": {
     "message": "Load list"
   },
+  "btnLoading": {
+    "message": "Loading…"
+  },
   "btnSend": {
     "message": "Send all"
+  },
+  "btnSending": {
+    "message": "Sending…"
   },
   "btnClearSend": {
     "message": "Clear"
   },
   "manualHint": {
-    "message": "If automatic sending fails, use “Open manually”: it opens the message screen already filled in, and you just click send."
+    "message": "If automatic sending fails, use “Open manually”: it opens the message pre-filled, just click send."
   },
   "thUser": {
     "message": "User"
@@ -129,67 +225,10 @@
     "message": "unconfirmed – check Sent"
   },
   "status_already": {
-    "message": "already sent before"
-  },
-  "waiting": {
-    "message": "waiting {0}s"
-  },
-  "statSaved": {
-    "message": "{0} posts saved"
-  },
-  "statOpening": {
-    "message": "opening {0}"
+    "message": "already sent"
   },
   "listStat": {
     "message": "{0} in list • {1} pending"
-  },
-  "searchNotLoaded": {
-    "message": "Search didn't load ({0}). Waiting {1}s… ({2}/5)"
-  },
-  "postUnavailable": {
-    "message": "Post unavailable (HTTP {0}), skipping."
-  },
-  "redditHeld": {
-    "message": "Reddit is throttling (HTTP {0}). Waiting {1}s… ({2}/4)"
-  },
-  "noSearchTab": {
-    "message": "Couldn't find any open tab with a Reddit search."
-  },
-  "usingOpenTab": {
-    "message": "Using the search from the open tab: {0}"
-  },
-  "openingSearch": {
-    "message": "Opening search {0}/{1}: {2}"
-  },
-  "foundPosts": {
-    "message": "{0} posts found in the search, {1} new to open."
-  },
-  "openingPost": {
-    "message": "Opening: {0}"
-  },
-  "postUnreadable": {
-    "message": "Couldn't read this post's text, saved it with the title only."
-  },
-  "removedPost": {
-    "message": "Removed, skipping."
-  },
-  "collectStopped": {
-    "message": "Collection stopped. {0} posts saved in this run."
-  },
-  "collectDone": {
-    "message": "Collection finished. {0} posts saved in this run."
-  },
-  "errorPrefix": {
-    "message": "Error: {0}"
-  },
-  "copiedLog": {
-    "message": "Copied to clipboard."
-  },
-  "copiedBtn": {
-    "message": "Copied ✓"
-  },
-  "postsCleared": {
-    "message": "Posts cleared."
   },
   "loaded": {
     "message": "{0} messages loaded."
@@ -198,7 +237,7 @@
     "message": "Invalid JSON: {0}"
   },
   "err_notLogged": {
-    "message": "you're not logged in to old.reddit.com"
+    "message": "you are not logged in to old.reddit.com"
   },
   "err_noForm": {
     "message": "form not found ({0})"
@@ -234,75 +273,18 @@
     "message": "{0}. Sending stopped."
   },
   "notConfirmed": {
-    "message": "u/{0}: Reddit didn't confirm. Check old.reddit.com/message/sent before resending."
+    "message": "u/{0}: Reddit did not confirm. Check old.reddit.com/message/sent before resending."
   },
   "failedFor": {
     "message": "Failed for u/{0}: {1}. Use “Open manually”."
   },
   "persistentLimit": {
-    "message": "persistent rate limit"
+    "message": "persistent limit"
   },
   "sendStopped": {
     "message": "Sending stopped."
   },
   "endOfList": {
     "message": "End of list."
-  },
-  "toastSaved": {
-    "message": "Saved ({0})"
-  },
-  "openPanelBtn": {
-    "message": "Open Reddit Vagas"
-  },
-  "queriesHint": {
-    "message": "Separate several keywords with a <b>comma</b>: <code>video editor, motion designer, video editing</code>. Each line is also handled separately. Use quotes for an exact phrase: <code>\"video editor\"</code>."
-  },
-  "combineLabel": {
-    "message": "Comma-separated words:"
-  },
-  "combineAny": {
-    "message": "search each one and merge everything (more posts)"
-  },
-  "combineAll": {
-    "message": "require all of them in the same search (fewer posts)"
-  },
-  "timeLabel": {
-    "message": "Time range:"
-  },
-  "time_hour": {
-    "message": "past hour"
-  },
-  "time_day": {
-    "message": "past 24h"
-  },
-  "time_week": {
-    "message": "past week"
-  },
-  "time_month": {
-    "message": "past month"
-  },
-  "time_year": {
-    "message": "past year"
-  },
-  "time_all": {
-    "message": "all time"
-  },
-  "sortLabel": {
-    "message": "Sort by:"
-  },
-  "sort_new": {
-    "message": "newest"
-  },
-  "sort_relevance": {
-    "message": "relevance"
-  },
-  "noKeywords": {
-    "message": "Type at least one keyword."
-  },
-  "outsideRange": {
-    "message": "Outside the chosen time range, skipping."
-  },
-  "postFailed": {
-    "message": "Failed to open this post ({0}), skipping."
   }
 }
