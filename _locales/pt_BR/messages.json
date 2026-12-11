@@ -5,32 +5,59 @@
   "actionTitle": {
     "message": "Abrir painel Reddit Vagas"
   },
+  "openPanelBtn": {
+    "message": "Abrir Reddit Vagas"
+  },
+  "toastSaved": {
+    "message": "Salvo ({0})"
+  },
   "headerHint": {
-    "message": "Deixe uma aba do reddit.com aberta e logada neste Chrome. A extensão usa essa aba para fazer as buscas e enviar as mensagens."
+    "message": "Mantenha o reddit.com logado neste Chrome. A extensão faz a busca, rola a página e salva autor e texto de cada post."
   },
   "collectTitle": {
     "message": "1. Coletar posts"
   },
-  "collectHint1": {
-    "message": "Você escolhe o <b>período</b> e a <b>ordenação</b> da busca (padrão: últimas 24h, mais recentes). Durante a busca, a aba do Reddit vai para a frente por alguns segundos e depois volta para este painel; é necessário para o Reddit carregar mais resultados."
-  },
-  "collectHint2": {
-    "message": "<b>Modo manual sempre ligado:</b> todo post que você abrir no reddit.com é salvo sozinho aqui embaixo. Pode navegar normal."
-  },
   "queriesLabel": {
     "message": "Palavras-chave"
   },
-  "collectOpts": {
-    "message": "Ajustes da coleta"
+  "queriesHint": {
+    "message": "Uma por linha ou separadas por vírgula. Cada uma vira uma busca. Use aspas para frase exata."
   },
-  "openEach": {
-    "message": "Abrir cada post individualmente (mais lento, mais seguro)"
+  "timeLabel": {
+    "message": "Período"
   },
-  "delayPosts": {
-    "message": "Espera entre posts (s):"
+  "time_hour": {
+    "message": "Última hora"
   },
-  "delaySend": {
-    "message": "Espera entre envios (s):"
+  "time_day": {
+    "message": "Hoje"
+  },
+  "time_week": {
+    "message": "Última semana"
+  },
+  "time_month": {
+    "message": "Último mês"
+  },
+  "time_year": {
+    "message": "Último ano"
+  },
+  "time_all": {
+    "message": "Sempre"
+  },
+  "maxPostsLabel": {
+    "message": "Posts por palavra-chave"
+  },
+  "advOpts": {
+    "message": "Avançado"
+  },
+  "subsLabel": {
+    "message": "Só nestes subreddits (opcional)"
+  },
+  "subsHint": {
+    "message": "Ex.: forhire, hiring. Vazio = Reddit inteiro."
+  },
+  "delayLabel": {
+    "message": "Espera entre buscas (s)"
   },
   "min": {
     "message": "mín"
@@ -38,26 +65,32 @@
   "max": {
     "message": "máx"
   },
-  "maxPostsLabel": {
-    "message": "Quantos posts abrir por busca (0 = todos)"
-  },
   "btnCollect": {
     "message": "Coletar"
   },
-  "btnCollectTab": {
-    "message": "Coletar da busca aberta"
+  "btnCollecting": {
+    "message": "Coletando…"
   },
   "btnStop": {
     "message": "Parar"
+  },
+  "btnStopping": {
+    "message": "Parando…"
   },
   "resultTitle": {
     "message": "Resultado"
   },
   "resultHint": {
-    "message": "Copie e cole no Claude."
+    "message": "Copie e cole na IA. Posts que você abrir no reddit.com também são salvos aqui."
   },
   "btnCopy": {
     "message": "Copiar"
+  },
+  "btnCopying": {
+    "message": "Copiando…"
+  },
+  "copiedBtn": {
+    "message": "Copiado ✓"
   },
   "btnDownload": {
     "message": "Baixar .json"
@@ -65,17 +98,62 @@
   "btnClear": {
     "message": "Limpar posts"
   },
-  "aiTitle": {
-    "message": "Personalize com IA"
+  "btnClearing": {
+    "message": "Limpando…"
   },
-  "aiHint1": {
-    "message": "Cole o resultado acima em uma IA (ChatGPT, Claude, DeepSeek...) e peça:"
+  "noActivity": {
+    "message": "Nenhuma atividade ainda."
   },
-  "aiPrompt": {
-    "message": "“Filtre as vagas que combinam com [seus critérios] e escreva uma mensagem personalizada para cada uma. Responda só com JSON neste formato: <code>[{\"profile\":\"https://www.reddit.com/user/USUARIO\",\"subject\":\"Assunto\",\"message\":\"Mensagem\"}]</code>”"
+  "statSaved": {
+    "message": "{0} posts salvos"
   },
-  "aiHint2": {
-    "message": "Depois, cole o JSON gerado na etapa 2."
+  "progress": {
+    "message": "busca {0}/{1}"
+  },
+  "waiting": {
+    "message": "aguardando {0}s"
+  },
+  "noKeywords": {
+    "message": "Digite pelo menos uma palavra-chave."
+  },
+  "openingSearch": {
+    "message": "Busca {0}/{1}: {2}"
+  },
+  "foundPosts": {
+    "message": "{0} posts na busca, {1} novos."
+  },
+  "noResults": {
+    "message": "Nenhum resultado nesta busca."
+  },
+  "enriching": {
+    "message": "Lendo autor e texto de {0} posts…"
+  },
+  "enrichFailed": {
+    "message": "Não consegui ler autor e texto; salvei só o título."
+  },
+  "removedSkipped": {
+    "message": "{0} removidos ou apagados ignorados."
+  },
+  "searchNotLoaded": {
+    "message": "Busca não carregou ({0}). Esperando {1}s… ({2}/4)"
+  },
+  "redditHeld": {
+    "message": "Reddit segurou (HTTP {0}). Esperando {1}s… ({2}/4)"
+  },
+  "collectStopped": {
+    "message": "Coleta parada. {0} posts salvos nesta rodada."
+  },
+  "collectDone": {
+    "message": "Coleta concluída. {0} posts salvos nesta rodada."
+  },
+  "errorPrefix": {
+    "message": "Erro: {0}"
+  },
+  "copiedLog": {
+    "message": "Copiado para a área de transferência."
+  },
+  "postsCleared": {
+    "message": "Posts apagados."
   },
   "sendTitle": {
     "message": "2. Enviar DMs"
@@ -86,20 +164,38 @@
   "sendJsonAria": {
     "message": "JSON das mensagens"
   },
-  "sendOpts": {
-    "message": "Ajustes do envio"
+  "aiTitle": {
+    "message": "Como personalizar com IA"
+  },
+  "aiHint1": {
+    "message": "Cole o resultado da coleta em uma IA (ChatGPT, Claude, DeepSeek...) e peça:"
+  },
+  "aiPrompt": {
+    "message": "“Filtre as vagas que combinam com [seus critérios] e escreva uma mensagem personalizada para cada uma. Responda só com JSON neste formato: <code>[{\"profile\":\"https://www.reddit.com/user/USUARIO\",\"subject\":\"Assunto\",\"message\":\"Mensagem\"}]</code>”"
+  },
+  "aiHint2": {
+    "message": "Depois, cole o JSON gerado na caixa acima."
+  },
+  "delaySend": {
+    "message": "Espera entre envios (s)"
   },
   "btnLoad": {
     "message": "Carregar lista"
   },
+  "btnLoading": {
+    "message": "Carregando…"
+  },
   "btnSend": {
     "message": "Enviar todas"
+  },
+  "btnSending": {
+    "message": "Enviando…"
   },
   "btnClearSend": {
     "message": "Limpar"
   },
   "manualHint": {
-    "message": "Se o envio automático der erro, use “Abrir manual”: abre a tela de mensagem já preenchida, e aí é só clicar em enviar."
+    "message": "Se o envio automático der erro, use “Abrir manual”: abre a mensagem já preenchida, é só clicar em enviar."
   },
   "thUser": {
     "message": "Usuário"
@@ -131,65 +227,8 @@
   "status_already": {
     "message": "já enviado antes"
   },
-  "waiting": {
-    "message": "aguardando {0}s"
-  },
-  "statSaved": {
-    "message": "{0} posts salvos"
-  },
-  "statOpening": {
-    "message": "abrindo {0}"
-  },
   "listStat": {
     "message": "{0} na lista • {1} pendentes"
-  },
-  "searchNotLoaded": {
-    "message": "Busca não carregou ({0}). Esperando {1}s… ({2}/5)"
-  },
-  "postUnavailable": {
-    "message": "Post indisponível (HTTP {0}), pulando."
-  },
-  "redditHeld": {
-    "message": "Reddit segurou (HTTP {0}). Esperando {1}s… ({2}/4)"
-  },
-  "noSearchTab": {
-    "message": "Não achei nenhuma aba com busca do Reddit aberta."
-  },
-  "usingOpenTab": {
-    "message": "Usando a busca da aba aberta: {0}"
-  },
-  "openingSearch": {
-    "message": "Abrindo busca {0}/{1}: {2}"
-  },
-  "foundPosts": {
-    "message": "{0} posts achados na busca, {1} novos para abrir."
-  },
-  "openingPost": {
-    "message": "Abrindo: {0}"
-  },
-  "postUnreadable": {
-    "message": "Não consegui ler o texto deste post, salvei só com o título."
-  },
-  "removedPost": {
-    "message": "Removido, pulando."
-  },
-  "collectStopped": {
-    "message": "Coleta parada. {0} posts salvos nesta rodada."
-  },
-  "collectDone": {
-    "message": "Coleta concluída. {0} posts salvos nesta rodada."
-  },
-  "errorPrefix": {
-    "message": "Erro: {0}"
-  },
-  "copiedLog": {
-    "message": "Copiado para a área de transferência."
-  },
-  "copiedBtn": {
-    "message": "Copiado ✓"
-  },
-  "postsCleared": {
-    "message": "Posts apagados."
   },
   "loaded": {
     "message": "{0} mensagens carregadas."
@@ -247,62 +286,5 @@
   },
   "endOfList": {
     "message": "Fim da lista."
-  },
-  "toastSaved": {
-    "message": "Salvo ({0})"
-  },
-  "openPanelBtn": {
-    "message": "Abrir Reddit Vagas"
-  },
-  "queriesHint": {
-    "message": "Separe várias palavras-chave com <b>vírgula</b>: <code>video editor, editor de vídeo, motion designer</code>. Cada linha também é tratada separadamente. Use aspas para frase exata: <code>\"video editor\"</code>."
-  },
-  "combineLabel": {
-    "message": "Palavras separadas por vírgula:"
-  },
-  "combineAny": {
-    "message": "buscar cada uma e juntar tudo (mais posts)"
-  },
-  "combineAll": {
-    "message": "exigir todas na mesma busca (menos posts)"
-  },
-  "timeLabel": {
-    "message": "Período:"
-  },
-  "time_hour": {
-    "message": "última hora"
-  },
-  "time_day": {
-    "message": "últimas 24h"
-  },
-  "time_week": {
-    "message": "última semana"
-  },
-  "time_month": {
-    "message": "último mês"
-  },
-  "time_year": {
-    "message": "último ano"
-  },
-  "time_all": {
-    "message": "sempre"
-  },
-  "sortLabel": {
-    "message": "Ordenar por:"
-  },
-  "sort_new": {
-    "message": "mais recentes"
-  },
-  "sort_relevance": {
-    "message": "relevância"
-  },
-  "noKeywords": {
-    "message": "Digite pelo menos uma palavra-chave."
-  },
-  "outsideRange": {
-    "message": "Fora do período escolhido, pulando."
-  },
-  "postFailed": {
-    "message": "Falhou ao abrir este post ({0}), pulando."
   }
 }
