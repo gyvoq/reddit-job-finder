@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-// timers in a worker: chrome throttles timers in background tabs
+
 let timerWorker = null;
 try { timerWorker = new Worker("timer.js"); } catch (_) {}
 const timerWaiters = new Map();
@@ -23,8 +23,27 @@ function log(box, msg, cls = "") {
   while (el.childElementCount > 500) el.removeChild(el.firstElementChild);
   el.scrollTop = el.scrollHeight;
 }
+
+function setBusy(btn, on, key) {
+  if (on) {
+    btn.dataset.label = btn.textContent;
+    btn.textContent = L(key);
+    btn.classList.add("loading");
+    btn.disabled = true;
+  } else {
+    if (btn.dataset.label) btn.textContent = btn.dataset.label;
+    btn.classList.remove("loading");
+    btn.disabled = false;
+  }
+}
+async function withBusy(btn, key, fn) {
+  setBusy(btn, true, key);
+  try { return await fn(); } finally { setBusy(btn, false); }
+}
+
 async function store(obj) { await chrome.storage.local.set(obj); }
 async function load(keys) { return chrome.storage.local.get(keys); }
+
 async function waitSec(sec, stopFlag, statId = "collectStat") {
   const el = $(statId);
   const waitPrefix = " • " + chrome.i18n.getMessage("waiting").split("{0}")[0];
@@ -41,11 +60,14 @@ async function waitSec(sec, stopFlag, statId = "collectStat") {
 let panelTabId = null;
 chrome.tabs.getCurrent().then((t) => { panelTabId = t ? t.id : null; }).catch(() => {});
 async function focusTab(id) { if (id != null) await chrome.tabs.update(id, { active: true }).catch(() => {}); }
-async function savePost(post) {
-  const { posts = {} } = await load("posts"); // always re-read: manual mode writes here too
-  posts[post.id] = post;
+
+async function savePosts(list) {
+  if (!list.length) return;
+  const { posts = {} } = await load("posts");
+  for (const p of list) posts[p.id] = p;
   await store({ posts });
 }
+
 const workTabs = {};
 
 async function waitComplete(tabId, timeoutMs = 40000) {
@@ -85,52 +107,71 @@ async function run(tabId, func, args = [], world = "ISOLATED") {
   return res ? res.result : null;
 }
 
-// runs inside the reddit page (no access to the extension scope)
-async function pageScrapeSearch(want, known) {
+async function pageScrapeSearch(want) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const knownSet = new Set(known);
   const found = new Map();
   const grab = () => {
     document.querySelectorAll('a[href*="/comments/"]').forEach((a) => {
       const m = a.href.match(/^https:\/\/www\.reddit\.com\/(r|user|u)\/([^/]+)\/comments\/([a-z0-9]+)/i);
       if (!m) return;
-      const id = m[3];
-      const title = (a.innerText || a.getAttribute("aria-label") || "").trim();
+      const id = m[3].toLowerCase();
+      let title = (a.innerText || a.getAttribute("aria-label") || "").trim();
+      if (/^\d+\s*(comments?|coment[aá]rios?|comentarios?)$/i.test(title)) title = "";
       const prev = found.get(id);
-      if (!prev || title.length > prev.title.length) {
-        found.set(id, { id, url: `https://www.reddit.com/${m[1]}/${m[2]}/comments/${id}/`, subreddit: m[2], title });
-      }
+      if (!prev) found.set(id, { id, url: `https://www.reddit.com/${m[1]}/${m[2]}/comments/${id}/`, subreddit: m[2], title });
+      else if (title.length > prev.title.length) prev.title = title;
     });
   };
-  const countNew = () => [...found.keys()].filter((id) => !knownSet.has(id)).length;
   const el = document.scrollingElement || document.documentElement;
-
-  await wait(2000);
-  grab();
-  let stale = 0;
   const t0 = Date.now();
-  for (let round = 0; round < 400 && stale < 6 && Date.now() - t0 < 20 * 60 * 1000; round++) {
-    if (want > 0 && countNew() >= want) break;
+
+  await wait(2500);
+  grab();
+
+  let idle = 0;
+  while (idle < 5 && found.size < want && Date.now() - t0 < 15 * 60 * 1000) {
     const before = found.size;
-    if (stale > 0) { el.scrollTo(0, Math.max(0, el.scrollHeight - 1200)); await wait(400); } // "shake" to trigger loading
     el.scrollTo(0, el.scrollHeight);
-    await wait(2200);
-    grab();
-    stale = found.size === before ? stale + 1 : 0;
+    for (let i = 0; i < 8; i++) {
+      await wait(500);
+      grab();
+      if (found.size > before) break;
+    }
+    if (found.size === before) {
+      el.scrollBy(0, -1500);
+      await wait(300);
+      el.scrollTo(0, el.scrollHeight);
+      await wait(900);
+      grab();
+    }
+    idle = found.size === before ? idle + 1 : 0;
   }
   el.scrollTo(0, 0);
 
   const body = (document.body.innerText || "").slice(0, 2000);
   const empty = found.size === 0 && /(couldn.t find|no results|nothing found|nenhum resultado|n[aã]o encontr|sin resultados|no se encontr)/i.test(body);
-  return { links: [...found.values()], empty, sample: body.slice(0, 200) };
+  return { links: [...found.values()].slice(0, want), empty, sample: body.slice(0, 200) };
+}
+
+async function pageFetchJson(url) {
+  try {
+    const r = await fetch(url, { credentials: "include" });
+    const text = await r.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch (_) {}
+    return { status: r.status, json, head: json ? "" : text.slice(0, 120) };
+  } catch (e) {
+    return { status: 0, json: null, head: String(e) };
+  }
 }
 
 let collecting = false;
 let stopCollect = false;
-
 let savedCount = 0;
+let progressText = "";
+
 function updateStat() {
-  $("collectStat").textContent = L("statSaved", savedCount) + (progressText ? ` • ${L("statOpening", progressText)}` : "");
+  $("collectStat").textContent = L("statSaved", savedCount) + (progressText ? ` • ${progressText}` : "");
 }
 async function renderOutput() {
   const { posts = {} } = await load("posts");
@@ -144,101 +185,71 @@ function scheduleRender() {
   if (renderTimer) return;
   renderTimer = setTimeout(() => { renderTimer = null; renderOutput(); }, 400);
 }
+chrome.storage.onChanged.addListener((ch) => { if (ch.posts) scheduleRender(); });
 
-async function searchWithBackoff(url, want, known, stopFlag) {
+async function searchWithBackoff(url, want, stopFlag) {
   let backoff = 20;
-  for (let attempt = 1; attempt <= 5 && !stopFlag(); attempt++) {
-    const id = await goTo("www.reddit.com", url, 3000);
-    await focusTab(id); // a hidden tab doesn't load more results on scroll
+  for (let attempt = 1; attempt <= 4 && !stopFlag(); attempt++) {
+    const tabId = await goTo("www.reddit.com", url, 2500);
+    await focusTab(tabId);
     let res = null;
-    try { res = await run(id, pageScrapeSearch, [want, known]); }
-    catch (_) { res = null; delete workTabs["www.reddit.com"]; } // tab closed/changed: open a new one on retry
+    try { res = await run(tabId, pageScrapeSearch, [want]); }
+    catch (_) { res = null; delete workTabs["www.reddit.com"]; }
     finally { await focusTab(panelTabId); }
-    if (res && res.links.length) return res.links;
-    if (res && res.empty) return [];
+    if (res && res.links.length) return { links: res.links, tabId };
+    if (res && res.empty) { log("collectLog", L("noResults"), "mut"); return { links: [], tabId }; }
     log("collectLog", L("searchNotLoaded", res ? res.sample.replace(/\s+/g, " ").slice(0, 80) : "?", backoff, attempt), "err");
-    await waitSec(backoff, stopFlag);
-    backoff = Math.min(backoff * 2, 600);
-  }
-  return [];
-}
-
-// runs on old.reddit: fetches the post html without opening the page
-async function pageFetchHtml(url) {
-  try {
-    const r = await fetch(url, { credentials: "include" });
-    return { status: r.status, html: await r.text() };
-  } catch (e) {
-    return { status: 0, html: String(e) };
-  }
-}
-
-function parseOldPost(html) {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const t = doc.querySelector("#siteTable .thing.link") || doc.querySelector(".thing.link");
-  if (!t) return null;
-  const md = t.querySelector(".expando .usertext-body .md") || t.querySelector(".usertext-body .md");
-  const text = md ? md.textContent.trim() : "";
-  const ts = +t.getAttribute("data-timestamp");
-  const url = t.getAttribute("data-url") || "";
-  return {
-    title: (t.querySelector("a.title") || {}).textContent || "",
-    author: t.getAttribute("data-author"),
-    subreddit: t.getAttribute("data-subreddit"),
-    permalink: t.getAttribute("data-permalink"),
-    created: ts ? new Date(ts).toISOString() : null,
-    flair: ((t.querySelector(".linkflairlabel") || {}).textContent || "").trim() || null,
-    link: url.startsWith("http") ? url : null,
-    text,
-    removed: /^\[(removed|deleted)\]$/i.test(text),
-  };
-}
-
-async function resetWorkTab(host) {
-  const id = workTabs[host];
-  delete workTabs[host];
-  if (id != null) await chrome.tabs.remove(id).catch(() => {});
-}
-
-// null = skip; { unreadable: true } = save with the search title only
-async function postWithBackoff(postId, stopFlag) {
-  let backoff = 30;
-  let resets = 0;
-  let tabId = await workTab("old.reddit.com");
-  for (let attempt = 1; attempt <= 5 && !stopFlag(); attempt++) {
-    let res = null;
-    try { res = await run(tabId, pageFetchHtml, [`https://old.reddit.com/comments/${postId}/`]); }
-    catch (_) { res = null; }
-    if (res && res.status === 200) {
-      const d = parseOldPost(res.html);
-      if (d) return d;
-      return { unreadable: true }; // nsfw, private or restricted community
-    }
-    const blocked = res && res.status === 403 && /(blocked by network security|too many requests|whoa there|rate.?limit)/i.test(res.html || "");
-    if (res && [401, 403, 404, 410].includes(res.status) && !blocked) {
-      log("collectLog", L("postUnavailable", res.status), "mut");
-      return null;
-    }
-    if ((!res || res.status === 0) && resets < 2) {
-      // work tab was closed, navigated away or lost: recreate it and retry right away
-      resets++;
-      await resetWorkTab("old.reddit.com");
-      tabId = await workTab("old.reddit.com");
-      continue;
-    }
-    log("collectLog", L("redditHeld", res ? res.status : "?", backoff, attempt), "err");
     await waitSec(backoff, stopFlag);
     backoff = Math.min(backoff * 2, 300);
   }
-  return { unreadable: true };
+  return { links: [], tabId: null };
 }
 
-chrome.storage.onChanged.addListener((ch) => { if (ch.posts) scheduleRender(); });
+async function fetchInfo(tabId, ids, stopFlag) {
+  const out = new Map();
+  for (let i = 0; i < ids.length && !stopFlag(); i += 100) {
+    const batch = ids.slice(i, i + 100);
+    const url = `/api/info.json?raw_json=1&id=${batch.map((x) => "t3_" + x).join(",")}`;
+    let backoff = 15;
+    for (let attempt = 1; attempt <= 4 && !stopFlag(); attempt++) {
+      let res = null;
+      try { res = await run(tabId, pageFetchJson, [url]); } catch (_) { res = null; }
+      if (res && res.status === 200 && res.json && res.json.data) {
+        for (const c of res.json.data.children || []) if (c.data) out.set(c.data.id, c.data);
+        break;
+      }
+      log("collectLog", L("redditHeld", res ? res.status : "?", backoff, attempt), "err");
+      await waitSec(backoff, stopFlag);
+      backoff = Math.min(backoff * 2, 240);
+    }
+    if (i + 100 < ids.length) await sleep(rand(1, 2));
+  }
+  return out;
+}
 
-let progressText = "";
+function isGone(d) {
+  return d.author === "[deleted]" || !!d.removed_by_category || /^\[(removed|deleted)\]$/i.test((d.selftext || "").trim());
+}
+function toPost(d) {
+  const author = d.author;
+  const ext = d.url_overridden_by_dest || (d.is_self ? null : d.url);
+  return {
+    id: d.id,
+    url: "https://www.reddit.com" + d.permalink,
+    subreddit: d.subreddit,
+    author,
+    profile: author && author !== "[deleted]" ? `https://www.reddit.com/user/${author}` : null,
+    flair: d.link_flair_text || null,
+    created: d.created_utc ? new Date(d.created_utc * 1000).toISOString() : null,
+    title: (d.title || "").trim(),
+    text: (d.selftext || "").slice(0, 3000),
+    link: ext && !/reddit\.com/.test(ext) ? ext : null,
+  };
+}
+function partialPost(l) {
+  return { id: l.id, url: l.url, subreddit: l.subreddit, author: null, profile: null, flair: null, created: null, title: l.title, text: "", link: null, partial: true };
+}
 
-// ---- keywords -> searches
-// splits on commas/semicolons that are outside double quotes
 function splitTerms(line) {
   const out = [];
   let cur = "", inQ = false;
@@ -248,139 +259,122 @@ function splitTerms(line) {
   }
   out.push(cur);
   return out
-    .map((t) => (((t.match(/"/g) || []).length % 2) ? t.replace(/"/g, "") : t).trim()) // drop unbalanced quotes
+    .map((t) => (((t.match(/"/g) || []).length % 2) ? t.replace(/"/g, "") : t).trim())
     .filter(Boolean);
 }
-// one line = one group; "any": every keyword is its own search, results are merged;
-// "all": the whole group is a single search (Reddit requires every term)
-function buildQueries(text, mode) {
+function buildQueries(text) {
   const queries = new Map();
   for (const line of String(text).split(/\r?\n/)) {
-    const terms = splitTerms(line);
-    if (!terms.length) continue;
-    const list = mode === "all" ? [terms.join(" ")] : terms;
-    for (const q of list) if (!queries.has(q.toLowerCase())) queries.set(q.toLowerCase(), q);
+    for (const q of splitTerms(line)) if (!queries.has(q.toLowerCase())) queries.set(q.toLowerCase(), q);
   }
   return [...queries.values()];
 }
-const RANGE_MS = { hour: 3600e3, day: 24 * 3600e3, week: 7 * 24 * 3600e3, month: 30 * 24 * 3600e3, year: 365 * 24 * 3600e3, all: 0 };
-function searchUrl(q, range, sort) {
+function parseSubs(text) {
+  const out = new Map();
+  for (const s of String(text).split(/[\s,;]+/)) {
+    const n = s.trim().replace(/^\/?r\//i, "").replace(/\/+$/, "");
+    if (/^[A-Za-z0-9_]{2,21}$/.test(n) && !out.has(n.toLowerCase())) out.set(n.toLowerCase(), n);
+  }
+  return [...out.values()];
+}
+const RANGES = ["hour", "day", "week", "month", "year", "all"];
+function searchUrl(q, range) {
   let u = `https://www.reddit.com/search/?q=${encodeURIComponent(q)}&type=posts`;
-  if (sort && sort !== "relevance") u += `&sort=${encodeURIComponent(sort)}`;
-  if (range && range !== "all") u += `&t=${encodeURIComponent(range)}`;
+  if (range !== "all") u += `&t=${range}`;
   return u;
 }
-function rangeOfUrl(url, fallback) {
-  try {
-    const t = new URL(url).searchParams.get("t");
-    if (t && t in RANGE_MS) return t;
-  } catch (_) {}
-  return fallback;
+function subSearchUrl(sub, q, range) {
+  let u = `https://www.reddit.com/r/${encodeURIComponent(sub)}/search/?q=${encodeURIComponent(q)}&restrict_sr=1&type=posts`;
+  if (range !== "all") u += `&t=${range}`;
+  return u;
 }
 
-async function collect(useOpenTab) {
+async function collect() {
+  if (collecting) return;
   collecting = true; stopCollect = false;
-  $("btnCollect").disabled = true; $("btnCollectTab").disabled = true; $("btnStopCollect").disabled = false;
+  setBusy($("btnCollect"), true, "btnCollecting");
+  $("btnStopCollect").hidden = false;
+  $("btnClear").disabled = true;
   const stopFlag = () => stopCollect;
   const num = (id, d) => { const v = parseFloat($(id).value); return Number.isFinite(v) && v >= 0 ? v : d; };
-  let cMin = num("cMin", 3), cMax = num("cMax", 6);
-  if (cMax < cMin) [cMin, cMax] = [cMax, cMin];
-  const want = Math.max(0, parseInt($("maxPosts").value, 10) || 0);
-  const openEach = $("openEach").checked;
-  const rangeSel = $("timeRange").value in RANGE_MS ? $("timeRange").value : "day";
-  const sortSel = $("sortBy").value || "new";
-  const seen = new Set(); // posts already handled in this run (same post can match several keywords)
+  let dMin = num("dMin", 3), dMax = num("dMax", 6);
+  if (dMax < dMin) [dMin, dMax] = [dMax, dMin];
+  const want = Math.min(Math.max(parseInt($("maxPosts").value, 10) || 100, 1), 500);
+  const range = RANGES.includes($("timeRange").value) ? $("timeRange").value : "day";
+  const seen = new Set();
   let savedNow = 0;
 
   try {
-    let jobs = [];
-    if (useOpenTab) {
-      const tabs = (await chrome.tabs.query({ url: "https://www.reddit.com/*" }))
-        .filter((t) => !Object.values(workTabs).includes(t.id) && /\/search/.test(t.url))
-        .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
-      if (!tabs.length) { log("collectLog", L("noSearchTab"), "err"); return; }
-      jobs = [{ url: tabs[0].url, range: rangeOfUrl(tabs[0].url, rangeSel) }];
-      log("collectLog", L("usingOpenTab", tabs[0].url));
+    const queries = buildQueries($("queries").value);
+    if (!queries.length) { log("collectLog", L("noKeywords"), "err"); return; }
+    const subs = parseSubs($("subs").value);
+    const jobs = [];
+    if (subs.length) {
+      for (const s of subs) for (const q of queries) jobs.push({ label: `r/${s} \u2014 ${q}`, url: subSearchUrl(s, q, range) });
     } else {
-      const queries = buildQueries($("queries").value, $("combine").value);
-      if (!queries.length) { log("collectLog", L("noKeywords"), "err"); return; }
-      jobs = queries.map((q) => ({ q, url: searchUrl(q, rangeSel, sortSel), range: rangeSel }));
+      for (const q of queries) jobs.push({ label: q, url: searchUrl(q, range) });
     }
 
     for (const [n, job] of jobs.entries()) {
       if (stopCollect) break;
-      const cutoff = RANGE_MS[job.range] ? Date.now() - RANGE_MS[job.range] : 0;
-      const { posts = {} } = await load("posts");
-      const known = new Set(Object.keys(posts).filter((id) => !posts[id].partial));
-      log("collectLog", L("openingSearch", n + 1, jobs.length, job.q || job.url));
-      const links = await searchWithBackoff(job.url, want, [...known, ...seen], stopFlag);
-      let novos = links.filter((l) => !known.has(l.id) && !seen.has(l.id));
-      if (want > 0) novos = novos.slice(0, want);
-      log("collectLog", L("foundPosts", links.length, novos.length), "ok");
+      progressText = L("progress", n + 1, jobs.length);
+      updateStat();
+      log("collectLog", L("openingSearch", n + 1, jobs.length, job.label));
 
-      for (const [i, l] of novos.entries()) {
-        if (stopCollect) break;
-        seen.add(l.id);
-        progressText = `${i + 1}/${novos.length}`;
-        updateStat();
-        try {
-          if (!openEach) {
-            await savePost({ ...l, author: null, profile: null, text: "", created: null, partial: true });
-            savedNow++;
-            continue;
-          }
-          await sleep(rand(cMin, cMax));
-          log("collectLog", L("openingPost", (l.title || l.url).slice(0, 80)));
-          const d = await postWithBackoff(l.id, stopFlag);
-          if (!d) continue;
-          if (d.unreadable) {
-            await savePost({ id: l.id, url: l.url, subreddit: l.subreddit, author: null, profile: null, flair: null, created: null, title: l.title, text: "", link: null, partial: true });
-            savedNow++;
-            log("collectLog", L("postUnreadable"), "mut");
-            continue;
-          }
-          if (d.removed) { log("collectLog", L("removedPost"), "mut"); continue; }
-          if (cutoff && d.created && new Date(d.created).getTime() < cutoff) { log("collectLog", L("outsideRange"), "mut"); continue; }
-          await savePost({
-            id: l.id,
-            url: d.permalink ? "https://www.reddit.com" + d.permalink : l.url,
-            subreddit: d.subreddit || l.subreddit,
-            author: d.author,
-            profile: d.author && d.author !== "[deleted]" ? `https://www.reddit.com/user/${d.author}` : null,
-            flair: d.flair,
-            created: d.created,
-            title: (d.title || l.title).trim(),
-            text: (d.text || "").slice(0, 3000),
-            link: d.link && !/reddit\.com/.test(d.link) ? d.link : null,
-          });
-          savedNow++;
-        } catch (e) {
-          // one bad post must never abort the whole collection
-          log("collectLog", L("postFailed", e && e.message ? e.message : String(e)), "err");
+      const { links, tabId } = await searchWithBackoff(job.url, want, stopFlag);
+      const { posts = {} } = await load("posts");
+      const fresh = links.filter((l) => !seen.has(l.id) && !(posts[l.id] && !posts[l.id].partial));
+      fresh.forEach((l) => seen.add(l.id));
+      log("collectLog", L("foundPosts", links.length, fresh.length), "ok");
+
+      if (fresh.length && tabId != null && !stopCollect) {
+        log("collectLog", L("enriching", fresh.length));
+        const info = await fetchInfo(tabId, fresh.map((l) => l.id), stopFlag);
+        if (!info.size && !stopCollect) log("collectLog", L("enrichFailed"), "err");
+        const batch = [];
+        let gone = 0;
+        for (const l of fresh) {
+          const d = info.get(l.id);
+          if (!d) { if (!stopCollect) batch.push(partialPost(l)); continue; }
+          if (isGone(d)) { gone++; continue; }
+          batch.push(toPost(d));
         }
+        await savePosts(batch);
+        savedNow += batch.length;
+        if (gone) log("collectLog", L("removedSkipped", gone), "mut");
       }
+
+      if (n < jobs.length - 1 && !stopCollect) await waitSec(Math.round(rand(dMin, dMax) / 1000), stopFlag);
     }
     log("collectLog", stopCollect ? L("collectStopped", savedNow) : L("collectDone", savedNow), "ok");
   } catch (e) {
     log("collectLog", L("errorPrefix", e.message), "err");
   } finally {
     collecting = false; progressText = "";
-    $("btnCollect").disabled = false; $("btnCollectTab").disabled = false; $("btnStopCollect").disabled = true;
+    setBusy($("btnCollect"), false);
+    $("btnStopCollect").hidden = true;
+    setBusy($("btnStopCollect"), false);
+    $("btnClear").disabled = false;
     await focusTab(panelTabId);
     await renderOutput();
   }
 }
 
-$("btnCollect").onclick = () => collect(false);
-$("btnCollectTab").onclick = () => collect(true);
-$("btnStopCollect").onclick = () => { stopCollect = true; };
-$("btnCopy").onclick = async () => {
+$("btnCollect").onclick = () => collect();
+$("btnStopCollect").onclick = () => {
+  stopCollect = true;
+  const b = $("btnStopCollect");
+  if (!b.classList.contains("loading")) setBusy(b, true, "btnStopping");
+};
+$("btnCopy").onclick = () => withBusy($("btnCopy"), "btnCopying", async () => {
   await navigator.clipboard.writeText($("output").value);
   log("collectLog", L("copiedLog"), "ok");
   const b = $("btnCopy");
+  b.classList.remove("loading");
   b.textContent = L("copiedBtn");
-  setTimeout(() => { b.textContent = L("btnCopy"); }, 1500);
-};
+  await sleep(1200);
+  b.textContent = b.dataset.label;
+});
 $("btnDownload").onclick = () => {
   const blob = new Blob([$("output").value], { type: "application/json" });
   const a = document.createElement("a");
@@ -388,14 +382,15 @@ $("btnDownload").onclick = () => {
   a.download = `reddit-posts-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
 };
-$("btnClear").onclick = async () => {
+$("btnClear").onclick = () => {
   if (collecting) return;
-  await store({ posts: {} });
-  await renderOutput();
-  log("collectLog", L("postsCleared"));
+  return withBusy($("btnClear"), "btnClearing", async () => {
+    await store({ posts: {} });
+    await renderOutput();
+    log("collectLog", L("postsCleared"));
+  });
 };
 
-// sending goes through old.reddit.com, which still has private messages
 let queue = [];
 let sending = false;
 let stopSend = false;
@@ -406,7 +401,6 @@ function userFrom(item) {
   if (m) u = m[1];
   return String(u).replace(/^\/?u\//, "").trim();
 }
-// queues saved by older versions stored the status in portuguese
 function normalizeItem(it) {
   const st = String(it.status || "");
   if (["pending", "sent", "error", "unconfirmed", "already"].includes(st)) return it;
@@ -417,7 +411,6 @@ function normalizeItem(it) {
   else it.status = "pending";
   return it;
 }
-
 function manualUrl(it) {
   return `https://old.reddit.com/message/compose/?to=${encodeURIComponent(it.user)}&subject=${encodeURIComponent(it.subject)}&message=${encodeURIComponent(it.message)}`;
 }
@@ -449,7 +442,7 @@ async function renderTable() {
   $("sendStat").textContent = L("listStat", queue.length, pend);
 }
 
-$("btnLoad").onclick = async () => {
+$("btnLoad").onclick = () => withBusy($("btnLoad"), "btnLoading", async () => {
   try {
     let arr = JSON.parse($("sendJson").value);
     if (!Array.isArray(arr)) arr = arr.messages || arr.items || [arr];
@@ -466,9 +459,8 @@ $("btnLoad").onclick = async () => {
   } catch (e) {
     log("sendLog", L("invalidJson", e.message), "err");
   }
-};
+});
 
-// runs on old.reddit: fills the form, clicks send and waits for confirmation
 async function pageSendDM(to, subject, text) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const sample = () => (document.body.innerText || "").replace(/\s+/g, " ").slice(0, 150);
@@ -539,7 +531,8 @@ $("btnSend").onclick = async () => {
   if (sending) return;
   if (!queue.some((q) => q.status === "pending" || q.status === "error")) return;
   sending = true; stopSend = false;
-  $("btnSend").disabled = true; $("btnStopSend").disabled = false;
+  setBusy($("btnSend"), true, "btnSending");
+  $("btnStopSend").hidden = false;
   const stopFlag = () => stopSend;
   const sMin = +$("sMin").value || 60, sMax = +$("sMax").value || 120;
 
@@ -549,7 +542,7 @@ $("btnSend").onclick = async () => {
 
     for (const it of queue) {
       if (stopSend) break;
-      if (it.status !== "pending" && it.status !== "error") continue; // old errors are retried
+      if (it.status !== "pending" && it.status !== "error") continue;
       it.status = "pending"; it.error = "";
       if (!first) {
         const w = Math.round(rand(sMin, sMax) / 1000);
@@ -601,40 +594,52 @@ $("btnSend").onclick = async () => {
     log("sendLog", L("errorPrefix", e.message), "err");
   } finally {
     sending = false;
-    $("btnSend").disabled = false; $("btnStopSend").disabled = true;
+    setBusy($("btnSend"), false);
+    $("btnSend").disabled = queue.length === 0;
+    $("btnStopSend").hidden = true;
+    setBusy($("btnStopSend"), false);
     await renderTable();
   }
 };
-$("btnStopSend").onclick = () => { stopSend = true; };
-$("btnClearSend").onclick = async () => {
+$("btnStopSend").onclick = () => {
+  stopSend = true;
+  const b = $("btnStopSend");
+  if (!b.classList.contains("loading")) setBusy(b, true, "btnStopping");
+};
+$("btnClearSend").onclick = () => {
   if (sending) return;
-  queue = [];
-  $("sendJson").value = "";
-  $("sendLog").innerHTML = "";
-  await store({ queue: [] });
-  await renderTable();
-  $("btnSend").disabled = true;
+  return withBusy($("btnClearSend"), "btnClearing", async () => {
+    queue = [];
+    $("sendJson").value = "";
+    $("sendLog").innerHTML = "";
+    await store({ queue: [] });
+    await renderTable();
+    $("btnSend").disabled = true;
+  });
 };
 
-const SETTING_IDS = ["queries", "combine", "timeRange", "sortBy", "maxPosts", "openEach", "cMin", "cMax", "sMin", "sMax"];
+const SETTING_IDS = ["queries", "timeRange", "maxPosts", "subs", "dMin", "dMax", "sMin", "sMax"];
 async function saveSettings() {
   try {
-    const settings = {};
-    SETTING_IDS.forEach((id) => { const el = $(id); settings[id] = el.type === "checkbox" ? el.checked : el.value; });
-    await store({ settings });
-  } catch (_) { /* extension was reloaded */ }
+    const settings2 = {};
+    SETTING_IDS.forEach((id) => { settings2[id] = $(id).value; });
+    await store({ settings2 });
+  } catch (_) {}
 }
 async function restoreSettings() {
   try {
-    const { settings } = await load("settings");
-    if (!settings) return;
-    SETTING_IDS.forEach((id) => {
-      const el = $(id), v = settings[id];
-      if (v === undefined || v === null) return;
-      if (el.type === "checkbox") el.checked = !!v;
-      else if (el.tagName === "SELECT") { if ([...el.options].some((o) => o.value === v)) el.value = v; }
-      else el.value = v;
-    });
+    const { settings2, settings } = await load(["settings2", "settings"]);
+    const legacy = !settings2 && settings && settings.queries;
+    const s = settings2 || (legacy ? { queries: settings.queries } : null);
+    if (s) {
+      SETTING_IDS.forEach((id) => {
+        const el = $(id), v = s[id];
+        if (v === undefined || v === null) return;
+        if (el.tagName === "SELECT") { if ([...el.options].some((o) => o.value === v)) el.value = v; }
+        else if (id === "queries" && legacy) el.value = String(v).replace(/,\s*/g, "\n");
+        else el.value = v;
+      });
+    }
   } catch (_) {}
   SETTING_IDS.forEach((id) => { $(id).addEventListener("input", saveSettings); $(id).addEventListener("change", saveSettings); });
 }
@@ -647,5 +652,7 @@ async function restoreSettings() {
     queue = st.queue.map(normalizeItem);
     await renderTable();
     $("btnSend").disabled = queue.length === 0;
+  } else {
+    await renderTable();
   }
 })();
