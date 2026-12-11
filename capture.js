@@ -1,10 +1,8 @@
-// manual mode: saves every post opened on reddit.com
 (() => {
   let lastId = null;
   const tries = {};
 
   async function check() {
-    // post pages only; on listings the first card would be saved by mistake
     if (!/\/comments\//.test(location.pathname)) return;
     const p = document.querySelector("shreddit-post");
     if (!p) return;
@@ -12,7 +10,6 @@
     if (!id || id === lastId || !location.pathname.includes("/comments/" + id)) return;
     const textEl = p.querySelector('[slot="text-body"]') || document.querySelector('[id$="-post-rtjson-content"]');
     const text = textEl ? textEl.innerText.trim() : "";
-    // wait for the text to render and retry on the next cycle
     tries[id] = (tries[id] || 0) + 1;
     if (!text && p.getAttribute("post-type") === "text" && tries[id] < 4) return;
     lastId = id;
@@ -41,7 +38,7 @@
         await chrome.storage.local.set({ posts });
         showToast(chrome.i18n.getMessage("toastSaved").replace("{0}", Object.keys(posts).length));
       }
-    } catch (_) { /* extension was reloaded */ }
+    } catch (_) {}
   }
 
   function showToast(msg) {
@@ -53,7 +50,6 @@
   }
 
   setInterval(check, 1500);
-  // shadow DOM keeps Reddit's CSS from breaking the button
   function ensureButton() {
     if (!document.body || document.getElementById("reddit-vagas-open")) return;
     const host = document.createElement("div");
@@ -75,10 +71,15 @@
           color: #fff;
           border-radius: 999px;
           font: 700 17px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
-          cursor: pointer;
+          cursor: grab;
+          touch-action: none;
+          user-select: none;
+          -webkit-user-select: none;
           box-shadow: 0 4px 14px rgba(0,0,0,.35);
           white-space: nowrap;
         }
+        button:active { cursor: grabbing; }
+        img, span { pointer-events: none; }
         button:hover { background: #e03d00; }
         img {
           width: 44px;
@@ -94,10 +95,59 @@
         <img alt="" src="${chrome.runtime.getURL("icons/icon128.png")}">
         <span>${label}</span>
       </button>`;
-    root.querySelector("button").addEventListener("click", () => {
-      try { chrome.runtime.sendMessage({ type: "openPanel" }); } catch (_) { /* extension was reloaded */ }
+    const btn = root.querySelector("button");
+    let drag = null;
+    let moved = false;
+
+    const place = (x, y) => {
+      const nx = Math.min(Math.max(0, x), Math.max(0, window.innerWidth - host.offsetWidth));
+      const ny = Math.min(Math.max(0, y), Math.max(0, window.innerHeight - host.offsetHeight));
+      host.style.right = "auto";
+      host.style.bottom = "auto";
+      host.style.left = nx + "px";
+      host.style.top = ny + "px";
+      return { x: nx, y: ny };
+    };
+
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const r = host.getBoundingClientRect();
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY };
+      moved = false;
+      btn.setPointerCapture(e.pointerId);
     });
+    btn.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return;
+      moved = true;
+      place(e.clientX - drag.dx, e.clientY - drag.dy);
+    });
+    btn.addEventListener("pointerup", () => {
+      if (!drag) return;
+      drag = null;
+      if (!moved) return;
+      const r = host.getBoundingClientRect();
+      try { chrome.storage.local.set({ btnPos: { x: r.left, y: r.top } }); } catch (_) {}
+    });
+    btn.addEventListener("click", () => {
+      if (moved) { moved = false; return; }
+      try { chrome.runtime.sendMessage({ type: "openPanel" }); } catch (_) {}
+    });
+
     document.body.appendChild(host);
+
+    try {
+      chrome.storage.local.get("btnPos").then(({ btnPos }) => {
+        if (btnPos && typeof btnPos.x === "number") place(btnPos.x, btnPos.y);
+      }).catch(() => {});
+    } catch (_) {}
+
+    window.addEventListener("resize", () => {
+      if (host.style.left) {
+        const r = host.getBoundingClientRect();
+        place(r.left, r.top);
+      }
+    });
   }
 
   ensureButton();
