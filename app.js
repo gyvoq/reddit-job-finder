@@ -224,6 +224,17 @@ async function fetchInfo(tabId, ids, stopFlag) {
     }
     if (i + 100 < ids.length) await sleep(rand(1, 2));
   }
+  // Fallback: posts que o info.json não devolveu (bloqueio/429/HTML) -> busca um a um
+  for (const id of ids) {
+    if (stopFlag()) break;
+    if (out.has(id)) continue;
+    let res = null;
+    try { res = await run(tabId, pageFetchJson, [`/comments/${id}.json?raw_json=1&limit=1`]); } catch (_) { res = null; }
+    const d = res && res.json && res.json[0] && res.json[0].data && res.json[0].data.children && res.json[0].data.children[0] && res.json[0].data.children[0].data;
+    if (d && d.id === id) out.set(id, d);
+    else log("collectLog", `fallback ${id}: HTTP ${res ? res.status : "?"} ${res && res.head ? res.head.replace(/\s+/g, " ").slice(0, 60) : ""}`, "err");
+    await sleep(rand(1, 2));
+  }
   return out;
 }
 
