@@ -474,58 +474,162 @@ $("btnLoad").onclick = () => withBusy($("btnLoad"), "btnLoading", async () => {
 
 async function pageSendDM(to, subject, text) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const sample = () => (document.body.innerText || "").replace(/\s+/g, " ").slice(0, 150);
-  const visible = (e) => { const st = getComputedStyle(e); return st.display !== "none" && st.visibility !== "hidden"; };
+  const BLOCKED = /(unable to sen[dt]|can.?t send (a )?(message|request)|not able to send|isn.?t accepting messages|não é possível enviar|no puedes enviar)/i;
+  const LIMIT = /(too much|too many|rate.?limit|try again (in|later)|doing that too|tente novamente (em|mais)|inténtalo (de nuevo )?(en|más))/i;
+  const FAIL = /(something went wrong|failed to send|couldn.?t send|unable to|user doesn.?t exist|algo deu errado)/i;
+  const DONE = /(message (has been |was )?(sent|delivered)|your message has been|mensagem enviada|mensaje enviado)/i;
+  const CAPTCHA = 'iframe[src*="recaptcha/api2/bframe"], iframe[src*="hcaptcha"][src*="challenge"]';
 
-  const loggedOut = () => !!document.querySelector('form.login-form, form#login_login-main, input[name="passwd"]');
-  let form = null;
-  for (let i = 0; i < 20 && !form && !loggedOut(); i++) {
-    form = document.querySelector("form#compose-message") || document.querySelector('form[action*="compose"]');
-    if (!form) await wait(500);
-  }
-  if (!form) {
-    const out = loggedOut();
-    return out ? { ok: false, kind: "login", code: "notLogged" } : { ok: false, kind: "noform", code: "noForm", detail: sample() };
-  }
-  const fill = (name, v) => {
-    const el = form.querySelector(`[name="${name}"]`);
-    if (!el) return false;
-    el.value = v;
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-    return true;
+  // O Reddit novo esconde os campos e o botão dentro de shadow DOM.
+  const all = (sel, root = document, out = []) => {
+    for (const el of root.querySelectorAll("*")) {
+      if (el.matches(sel)) out.push(el);
+      if (el.shadowRoot) all(sel, el.shadowRoot, out);
+    }
+    return out;
   };
-  if (!fill("to", to) || !fill("subject", subject) || !fill("text", text)) {
-    return { ok: false, kind: "noform", code: "fields" };
+  const visible = (e) => {
+    const r = e.getBoundingClientRect();
+    const st = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && st.visibility !== "hidden";
+  };
+  const up = (n) => n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentElement;
+  const textOf = (n) => {
+    if (n.nodeType === 3) return n.textContent;
+    if (n.nodeType !== 1 && n.nodeType !== 11) return "";
+    if (/^(SCRIPT|STYLE|TEMPLATE|TEXTAREA|SVG)$/i.test(n.nodeName)) return "";
+    let kids = n.shadowRoot ? n.shadowRoot.childNodes : n.childNodes;
+    if (n.nodeName === "SLOT" && n.assignedNodes().length) kids = n.assignedNodes();
+    return [...kids].map(textOf).join(" ").replace(/\s+/g, " ");
+  };
+  const messages = () => {
+    const out = [];
+    const walk = (root) => {
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const p = n.parentElement;
+        const t = n.textContent.trim();
+        if (!t || !p || /^(SCRIPT|STYLE|TEMPLATE|TEXTAREA)$/.test(p.nodeName)) continue;
+        if ((BLOCKED.test(t) || LIMIT.test(t) || FAIL.test(t) || DONE.test(t)) && visible(p)) out.push(t.slice(0, 160));
+      }
+      for (const el of root.querySelectorAll("*")) if (el.shadowRoot) walk(el.shadowRoot);
+    };
+    walk(document.body);
+    return out;
+  };
+  const failure = (t) => {
+    if (BLOCKED.test(t)) return { ok: false, kind: "blocked", code: "blocked" };
+    if (LIMIT.test(t)) return { ok: false, kind: "ratelimit", raw: t };
+    if (FAIL.test(t)) return { ok: false, kind: "other", raw: t };
+    return null;
+  };
+
+  const loggedOut = () => !!document.querySelector('form.login-form, form#login_login-main, input[name="passwd"]') || /^\/login/.test(location.pathname);
+  const findFields = () => {
+    const areas = all("textarea").filter((e) => visible(e) && !/captcha/i.test(e.name));
+    const body = areas.find((e) => /^(text|message)$/i.test(e.name)) || areas[0];
+    if (!body) return null;
+    for (let box = up(body); box; box = up(box)) {
+      const inputs = all('input:not([type]), input[type="text"]', box).filter((e) => visible(e) && !/captcha|search|^q$/i.test(e.name + " " + e.type));
+      if (box.shadowRoot) all('input:not([type]), input[type="text"]', box.shadowRoot, inputs);
+      if (inputs.length >= 2) {
+        const by = (re) => inputs.find((e) => re.test(e.name));
+        return { to: by(/^(to|recipient)/i) || inputs[0], subject: by(/subject|title/i) || inputs[1], body };
+      }
+    }
+    return null;
+  };
+
+  let fields = null;
+  for (let i = 0; i < 40 && !fields && !loggedOut(); i++) {
+    fields = findFields();
+    if (!fields) await wait(500);
   }
-  const cap = form.querySelector('[name="captcha"]');
-  if (cap && cap.type !== "hidden" && visible(cap)) {
+  if (!fields) {
+    if (loggedOut()) return { ok: false, kind: "login", code: "notLogged" };
+    const early = messages().map(failure).find(Boolean);
+    return early || { ok: false, kind: "noform", code: "noForm" };
+  }
+
+  const fill = (el, v) => {
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    el.focus();
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, v);
+    el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    el.blur();
+  };
+  await wait(500);
+  fill(fields.to, to);
+  fill(fields.subject, subject);
+  fill(fields.body, text);
+  await wait(800);
+
+  if (all(CAPTCHA).some(visible) || all('[name="captcha"]').some((e) => e.type !== "hidden" && visible(e))) {
     return { ok: false, kind: "captcha", code: "captcha" };
   }
-  const btn = form.querySelector('button[type="submit"], input[type="submit"]');
+  const isSend = (e) => /^(send( message)?|enviar( mensagem| mensaje)?)$/i.test((textOf(e) || e.value || "").trim());
+  const findButton = () => {
+    for (let box = up(fields.body); box; box = up(box)) {
+      const list = all('button, input[type="submit"], [role="button"]', box);
+      if (box.shadowRoot) all('button, input[type="submit"], [role="button"]', box.shadowRoot, list);
+      const b = list.find((e) => isSend(e) && visible(e));
+      if (b) return b;
+    }
+    return null;
+  };
+  const disabled = (b) => b.disabled || b.getAttribute("aria-disabled") === "true" || b.hasAttribute("disabled");
+  let btn = findButton();
+  for (let i = 0; i < 20 && (!btn || disabled(btn)); i++) {
+    await wait(500);
+    btn = findButton();
+  }
+
+  const before = messages();
+  const blockedNow = before.find((t) => BLOCKED.test(t));
+  if (blockedNow) return failure(blockedNow);
   if (!btn) return { ok: false, kind: "noform", code: "button" };
+  if (disabled(btn)) return { ok: false, kind: "noform", code: "disabled" };
   btn.click();
 
+  let empty = 0;
   for (let i = 0; i < 60; i++) {
     await wait(500);
-    const st = form.querySelector(".status");
-    if (st && /(delivered|message sent|enviad|entreg)/i.test(st.textContent)) return { ok: true };
-    const errEl = [...form.querySelectorAll(".error")].find((e) => e.textContent.trim() && visible(e));
-    if (errEl) {
-      const t = errEl.textContent.trim().slice(0, 160);
-      return { ok: false, kind: /(too much|try again|tente novamente|int[eé]nta)/i.test(t) ? "ratelimit" : "other", raw: t };
-    }
+    const old = [...before];
+    const fresh = messages().filter((t) => {
+      const k = old.indexOf(t);
+      if (k < 0) return true;
+      old.splice(k, 1);
+      return false;
+    });
+    const bad = fresh.map(failure).find(Boolean);
+    if (bad) return bad;
+    const oldError = [...document.querySelectorAll("form#compose-message .error")].find((e) => e.textContent.trim() && visible(e));
+    if (oldError) return { ok: false, kind: "other", raw: oldError.textContent.trim().slice(0, 160) };
+    if (fresh.some((t) => DONE.test(t))) return { ok: true };
+    // Campo de mensagem esvaziado e sem erro: o Reddit aceitou o envio.
+    empty = fields.body.value === "" ? empty + 1 : 0;
+    if (empty >= 6) return { ok: true };
+    if (all(CAPTCHA).some(visible)) return { ok: false, kind: "captcha", code: "captcha" };
   }
   return { ok: false, kind: "unconfirmed", code: "unconfirmed" };
 }
 
 async function sendOne(it) {
-  const tabId = await goTo("old.reddit.com", "https://old.reddit.com/message/compose/", 1500);
+  const tab = await chrome.tabs.create({ url: manualUrl(it), active: true });
+  let res;
   try {
-    return await run(tabId, pageSendDM, [it.user, it.subject, it.message]);
+    await waitComplete(tab.id);
+    await sleep(1500);
+    res = await run(tab.id, pageSendDM, [it.user, it.subject, it.message]);
   } catch (e) {
-    return { ok: false, kind: "other", raw: L("err_pageChanged", e.message) };
+    res = { ok: false, kind: "other", raw: L("err_pageChanged", e.message) };
   }
+  if (!res) res = { ok: false, kind: "unconfirmed", code: "unconfirmed" };
+  // Fecha a aba quando deu certo (ou vai tentar de novo); nos outros erros ela fica aberta para conferir.
+  if (res.ok || res.kind === "ratelimit") await chrome.tabs.remove(tab.id).catch(() => {});
+  if (res.kind !== "captcha" && res.kind !== "login") await focusTab(panelTabId);
+  return res;
 }
 
 function sendErr(r) {
@@ -593,7 +697,7 @@ $("btnSend").onclick = async () => {
           break;
         }
         it.status = "error"; it.error = sendErr(res).slice(0, 120);
-        log("sendLog", L("failedFor", it.user, sendErr(res)), "err");
+        log("sendLog", res.kind === "blocked" ? L("blockedFor", it.user) : L("failedFor", it.user, sendErr(res)), "err");
         break;
       }
       if (it.status === "pending" && !stopSend) { it.status = "error"; it.error = L("persistentLimit"); }
