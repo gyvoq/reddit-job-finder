@@ -237,10 +237,10 @@
     "message": "Invalid JSON: {0}"
   },
   "err_notLogged": {
-    "message": "you are not logged in to old.reddit.com"
+    "message": "you are not logged in to Reddit"
   },
   "err_noForm": {
-    "message": "form not found ({0})"
+    "message": "the message page didn't load"
   },
   "err_fields": {
     "message": "form fields not found"
@@ -286,5 +286,14 @@
   },
   "endOfList": {
     "message": "End of list."
+  },
+  "err_blocked": {
+    "message": "Reddit doesn't allow messaging this account"
+  },
+  "err_disabled": {
+    "message": "the Send button stayed disabled"
+  },
+  "blockedFor": {
+    "message": "u/{0}: Reddit doesn't allow sending a message to this account."
   }
 }
