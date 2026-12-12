@@ -237,10 +237,10 @@
     "message": "JSON inválido: {0}"
   },
   "err_notLogged": {
-    "message": "no has iniciado sesión en old.reddit.com"
+    "message": "no has iniciado sesión en Reddit"
   },
   "err_noForm": {
-    "message": "formulario no encontrado ({0})"
+    "message": "la página de mensaje no cargó"
   },
   "err_fields": {
     "message": "campos del formulario no encontrados"
@@ -286,5 +286,14 @@
   },
   "endOfList": {
     "message": "Fin de la lista."
+  },
+  "err_blocked": {
+    "message": "Reddit no permite enviar mensajes a esta cuenta"
+  },
+  "err_disabled": {
+    "message": "el botón Send quedó desactivado"
+  },
+  "blockedFor": {
+    "message": "u/{0}: Reddit no permite enviar mensajes a esta cuenta."
   }
 }
